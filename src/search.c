@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "search.h"
 #include "cursor.h"
@@ -24,7 +25,7 @@ struct search_state {
   int active, goto_mode, workspace, replacing, regex, phase, valid;
   char query[PATTERN_MAX], replacement[PATTERN_MAX], confirmation[160];
   int length, replacement_length, input_cursor;
-  int oy, ox, orowoff, ocoloff, owrapoff, osticky;
+  int oy, ox, orowoff, ocoloff, owrapoff, osticky, osel_active;
   view *origin;
   unsigned long revision;
   search_pattern pattern;
@@ -51,11 +52,26 @@ static void restore(editor *e) {
   e->view->coloff = s->ocoloff;
   e->view->wrapoff = s->owrapoff;
   e->view->sticky = s->osticky;
-  selection_clear(e);
+  if (s->goto_mode)
+    e->view->sel_active = s->osel_active;
+  else
+    selection_clear(e);
 }
 static void stop(search_state *s) {
   search_job_stop(s->job);
   s->job = NULL;
+}
+static void goto_middle(editor *e) {
+  e->view->cy = e->view->doc->buf.nlines / 2;
+  cursor_home(e);
+}
+static command goto_command(int key) {
+  switch (key) {
+  case K_START: return cursor_file_start;
+  case K_MIDDLE: return goto_middle;
+  case K_END: return cursor_file_end;
+  default: return NULL;
+  }
 }
 static void goto_update(editor *e) {
   search_state *s = e->search;
@@ -63,11 +79,15 @@ static void goto_update(editor *e) {
     restore(e);
     return;
   }
+  command jump = goto_command(s->query[0]);
+  if (jump) {
+    jump(e);
+    return;
+  }
   long last = e->view->doc->buf.nlines > 0 ? e->view->doc->buf.nlines - 1 : 0;
   long row = strtol(s->query, NULL, 10) - 1;
   e->view->cy = (int)(row < 0 ? 0 : row > last ? last : row);
-  e->view->cx = 0;
-  cursor_mark_column(e);
+  cursor_home(e);
 }
 static void update(editor *e) {
   search_state *s = e->search;
@@ -131,7 +151,10 @@ static void open_prompt(editor *e, int workspace, int replacing,
   s->ocoloff = e->view->coloff;
   s->owrapoff = e->view->wrapoff;
   s->osticky = e->view->sticky;
-  selection_clear(e);
+  // GOTO moves the cursor while keeping the selection anchor in place.
+  s->osel_active = e->view->sel_active;
+  if (!goto_mode)
+    selection_clear(e);
   if (workspace)
     sidebar_show(e, SIDEBAR_FILES);
   else
@@ -152,7 +175,7 @@ static void close_search(editor *e, int accept) {
   stop(s);
   if (!accept && !s->workspace && !s->replaced)
     restore(e);
-  else
+  else if (!s->goto_mode)
     selection_clear(e);
   s->active = 0;
 }
@@ -497,46 +520,13 @@ static void input(editor *e, int key) {
   search_state *s = e->search;
   int length;
   char *text = field(s, &length);
-  if (key == KEY_BACKSPACE || key == CTRL('h')) {
-    if (s->input_cursor) {
-      int start = grapheme_prev(text, s->input_cursor);
-      memmove(text + start, text + s->input_cursor,
-              (size_t)(length - s->input_cursor + 1));
-      length -= s->input_cursor - start;
-      s->input_cursor = start;
-    }
-  } else if (key == KEY_DELETE) {
-    if (s->input_cursor < length) {
-      int end = grapheme_next(text, s->input_cursor);
-      memmove(text + s->input_cursor, text + end, (size_t)(length - end + 1));
-      length -= end - s->input_cursor;
-    }
-  } else if (key == KEY_LEFT) {
-    s->input_cursor = grapheme_prev(text, s->input_cursor);
-    return;
-  } else if (key == KEY_RIGHT) {
-    if (s->input_cursor < length)
-      s->input_cursor = grapheme_next(text, s->input_cursor);
-    return;
-  } else if (key == KEY_HOME || key == CTRL('a')) {
-    s->input_cursor = 0;
-    return;
-  } else if (key == KEY_END || key == CTRL('e')) {
-    s->input_cursor = length;
-    return;
-  } else if (key >= 32 && key < KEY_SPECIAL && key != KEY_BACKSPACE) {
-    if (s->goto_mode && (key < '0' || key > '9' || length >= 9))
+  if (s->goto_mode && key >= 32 && key < KEY_SPECIAL && key != KEY_BACKSPACE) {
+    int number = key >= '0' && key <= '9' && length < 9 && !goto_command(text[0]);
+    int letter = !length && goto_command(key);
+    if (!number && !letter)
       return;
-    char bytes[4];
-    int n = utf8_encode(key, bytes);
-    if (!n || length + n >= PATTERN_MAX)
-      return;
-    memmove(text + s->input_cursor + n, text + s->input_cursor,
-            (size_t)(length - s->input_cursor + 1));
-    memcpy(text + s->input_cursor, bytes, n);
-    length += n;
-    s->input_cursor += n;
-  } else
+  }
+  if (!field_edit(key, text, PATTERN_MAX, &length, &s->input_cursor))
     return;
   if (s->phase == REPLACEMENT)
     s->replacement_length = length;
@@ -549,7 +539,7 @@ static int on_key(editor *e, int key) {
   search_state *s = e->search;
   if (!s || !s->active)
     return 0;
-  if (key == '\x1b' || key == CTRL('g')) {
+  if (shortcut_cancel(key)) {
     search_cancel(e);
     return 1;
   }
@@ -565,14 +555,14 @@ static int on_key(editor *e, int key) {
       input(e, key);
     return 1;
   }
-  if (s->phase == QUERY && key == '\t') {
+  if (s->phase == QUERY && key == K_PATTERN) {
     s->regex = !s->regex;
     update(e);
     return 1;
   }
-  if (s->phase == QUERY && (key == KEY_UP || key == CTRL('r') ||
-                            key == KEY_DOWN || key == CTRL('s'))) {
-    move_hit(e, key == KEY_UP || key == CTRL('r') ? -1 : 1, 0);
+  if (s->phase == QUERY && (key == K_PREV_HIT || key == ALT_PREV_HIT ||
+                            key == K_NEXT_HIT || key == ALT_NEXT_HIT)) {
+    move_hit(e, key == K_PREV_HIT || key == ALT_PREV_HIT ? -1 : 1, 0);
     return 1;
   }
   if (key == '\r' || key == '\n') {
@@ -596,11 +586,11 @@ static int on_key(editor *e, int key) {
     return 1;
   }
   if (s->phase == RESULTS || s->phase == ACTIONS) {
-    if (s->workspace && key == CTRL('b')) {
+    if (s->workspace && key == ALT_SIDE) {
       e->sidebar.focused = 1;
       return 1;
     }
-    if (s->workspace && key == CTRL('l')) {
+    if (s->workspace && key == ALT_RIGHT) {
       e->sidebar.focused = 0;
       return 1;
     }
@@ -610,13 +600,13 @@ static int on_key(editor *e, int key) {
       search_files_key(e, key);
       return 1;
     }
-    if (key == KEY_UP || key == CTRL('r'))
+    if (key == K_PREV_HIT || key == ALT_PREV_HIT)
       move_hit(e, -1, 1);
-    else if (key == KEY_DOWN || key == CTRL('s') || key == 'n')
+    else if (key == K_NEXT_HIT || key == ALT_NEXT_HIT || key == K_SKIP)
       move_hit(e, 1, 1);
-    else if (s->phase == ACTIONS && key == 'y')
+    else if (s->phase == ACTIONS && key == K_ONE)
       replace_one(e);
-    else if (s->phase == ACTIONS && key == 'a')
+    else if (s->phase == ACTIONS && key == K_ALL)
       replace_all(e);
     return 1;
   }
@@ -628,7 +618,14 @@ static void bar(editor *e, char *text, size_t size, int *cursor) {
   search_state *s = e->search;
   *cursor = -1;
   if (s->goto_mode) {
-    snprintf(text, size, " GOTO %s", s->query);
+    char compact[40], accept[60];
+    snprintf(compact, sizeof compact, "%c:start %c:mid %c:end", K_START, K_MIDDLE, K_END);
+    snprintf(accept, sizeof accept, "   Enter: go   %s: cancel", cancel_keys);
+    int space = e->cols - 8 - s->length;
+    const char *hint = space >= (int)strlen(goto_hint) ? goto_hint :
+                       space >= (int)strlen(compact) ? compact : goto_keys;
+    snprintf(text, size, " GOTO %s  %s%s", s->query, hint,
+             space >= (int)(strlen(hint) + strlen(accept)) ? accept : "");
     *cursor = 6 + s->input_cursor;
     return;
   }
@@ -636,22 +633,23 @@ static void bar(editor *e, char *text, size_t size, int *cursor) {
              *mode = s->regex ? "REGEX" : "TEXT";
   const char *running = s->progress.done ? "" : "...";
   if (s->phase == WORKSPACE_REPLACING) {
-    snprintf(text, size, " REPLACE %llu matches / %llu files%s  Esc: cancel",
+    snprintf(text, size, " REPLACE %llu matches / %llu files%s  %s: cancel",
              (unsigned long long)s->progress.matches,
-             (unsigned long long)s->progress.changed, running);
+             (unsigned long long)s->progress.changed, running, cancel_keys);
     return;
   }
   if (s->phase == FILE_REPLACING) {
-    snprintf(text, size, " REPLACE %llu/%llu  Esc: stop",
+    snprintf(text, size, " REPLACE %llu/%llu  %s: stop",
              (unsigned long long)s->replace_index,
-             (unsigned long long)s->progress.matches);
+             (unsigned long long)s->progress.matches, cancel_keys);
     return;
   }
   int length;
   char *q = field(s, &length);
-  char suffix[180];
+  char suffix[180], compact_actions[8];
+  snprintf(compact_actions, sizeof compact_actions, "%c %c %c", K_ONE, K_SKIP, K_ALL);
   if (s->phase == REPLACEMENT)
-    snprintf(suffix, sizeof suffix, "  Enter: actions  Esc: cancel");
+    snprintf(suffix, sizeof suffix, "  Enter: actions  %s: cancel", cancel_keys);
   else if (e->notice[0])
     snprintf(suffix, sizeof suffix, "  %.100s", e->notice);
   else if (!s->valid)
@@ -662,7 +660,7 @@ static void bar(editor *e, char *text, size_t size, int *cursor) {
     snprintf(suffix, sizeof suffix, "  %llu/%llu%s  %s%s",
              (unsigned long long)(s->progress.matches ? s->selected + 1 : 0),
              (unsigned long long)s->progress.matches, running,
-             s->phase == ACTIONS   ? "y:replace n:next a:all"
+             s->phase == ACTIONS   ? action_hint
              : s->phase == RESULTS ? "Up/Down: hits Enter:open"
                                    : "Up/Down: hits Tab:regex",
              s->progress.skipped ? " [skipped]" : "");
@@ -680,9 +678,14 @@ static void bar(editor *e, char *text, size_t size, int *cursor) {
     snprintf(suffix, sizeof suffix, " %llu/%llu%s %s",
              (unsigned long long)(s->progress.matches ? s->selected + 1 : 0),
              (unsigned long long)s->progress.matches, running,
-             s->phase == ACTIONS   ? "y n a"
+             s->phase == ACTIONS   ? compact_actions
              : s->phase == RESULTS ? "Up/Dn Enter"
                                    : "Up/Dn Tab:RX");
+  if (s->phase != REPLACEMENT && !e->notice[0] &&
+      e->cols >= (int)(strlen(prefix) + strlen(suffix) + strlen(cancel_keys)) + 22) {
+    size_t used = strlen(suffix);
+    snprintf(suffix + used, sizeof suffix - used, "  %s: cancel", cancel_keys);
+  }
   int reserve = (int)strlen(prefix) + (int)strlen(suffix),
       avail = e->cols - reserve;
   if (avail < 4 && s->valid && !s->progress.failed && !e->notice[0]) {
@@ -822,13 +825,11 @@ void search_status(editor *e, unsigned long long *matches, int *done) {
 }
 static void init(editor *e) {
   e->search = calloc(1, sizeof *e->search);
-  dispatch_bind(CTRL('s'), search_begin);
-  dispatch_bind_prefix('s', search_begin, "s", "Search file");
-  dispatch_bind_prefix_global('S', workspace_begin, "S", "Search workspace");
-  dispatch_bind_prefix('r', replace_begin, "r", "Replace in file");
-  dispatch_bind_prefix_global('R', workspace_replace_begin, "R",
-                              "Replace in workspace");
-  dispatch_bind_prefix('l', goto_begin, "l", "Go to line");
+  shortcut_bind(BIND_FIND, search_begin, NULL);
+  shortcut_bind_global(BIND_FIND_ALL, workspace_begin, NULL);
+  shortcut_bind(BIND_REPLACE, replace_begin, NULL);
+  shortcut_bind_global(BIND_REPLACE_ALL, workspace_replace_begin, NULL);
+  shortcut_bind(BIND_GOTO, goto_begin, NULL);
 }
 static void search_shutdown(editor *e) {
   if (e->search) {

@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "layout.h"
 #include "dispatch.h"
 #include "undo.h"
@@ -468,15 +469,13 @@ static void shrink_width(editor *e) {
 }
 
 void layout_bindings(void) {
-  dispatch_bind(CTRL('q'), split_horizontal);
-  dispatch_bind(CTRL('u'), split_vertical);
-  dispatch_bind_prefix_when('q', split_horizontal, "q", "Split above / below", can_horizontal);
-  dispatch_bind_prefix_when('u', split_vertical, "u", "Split side by side", can_vertical);
-  dispatch_bind_prefix_when(']', grow_height, "]", "Grow height", can_grow_height);
-  dispatch_bind_prefix_when('[', shrink_height, "[", "Shrink height", can_shrink_height);
-  dispatch_bind_prefix_global_when('}', grow_width, "}", "Grow width", can_grow_width);
-  dispatch_bind_prefix_global_when('{', shrink_width, "{", "Shrink width", can_shrink_width);
-  dispatch_bind_prefix_when('c', layout_close, "c", "Close split", has_splits);
-  dispatch_pair_prefix(']', '[', "Grow / shrink height");
-  dispatch_pair_prefix('}', '{', "Grow / shrink width");
+  shortcut_bind(BIND_HORIZONTAL, split_horizontal, can_horizontal);
+  shortcut_bind(BIND_VERTICAL, split_vertical, can_vertical);
+  shortcut_bind(BIND_TALLER, grow_height, can_grow_height);
+  shortcut_bind(BIND_SHORTER, shrink_height, can_shrink_height);
+  shortcut_bind_global(BIND_WIDER, grow_width, can_grow_width);
+  shortcut_bind_global(BIND_NARROWER, shrink_width, can_shrink_width);
+  shortcut_bind(BIND_CLOSE, layout_close, has_splits);
+  dispatch_pair_prefix(K_TALLER, K_SHORTER, "Grow / shrink height");
+  dispatch_pair_prefix(K_WIDER, K_NARROWER, "Grow / shrink width");
 }

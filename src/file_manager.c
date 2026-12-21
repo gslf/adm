@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "file_manager.h"
 #include "dispatch.h"
 #include "path.h"
@@ -140,13 +141,13 @@ void file_manager_key(editor *e, int key) {
   switch (key) {
   case KEY_UP: file_tree_move(tree, -1); break;
   case KEY_DOWN: file_tree_move(tree, 1); break;
-  case KEY_PGUP: case META('v'): file_tree_move(tree, -page); break;
-  case KEY_PGDOWN: case CTRL('v'): file_tree_move(tree, page); break;
+  case KEY_PGUP: case K_PAGE_UP: file_tree_move(tree, -page); break;
+  case KEY_PGDOWN: case K_PAGE_DOWN: file_tree_move(tree, page); break;
   case KEY_HOME: case KEY_CTRL_HOME: case META('<'):
     file_tree_move(tree, -tree->count); break;
   case KEY_END: case KEY_CTRL_END: case META('>'):
     file_tree_move(tree, tree->count); break;
-  case KEY_RIGHT: case CTRL('f'):
+  case K_CURSOR_RIGHT: case ALT_CURSOR_RIGHT:
     if (entry && entry->directory) {
       if (!entry->expanded)
         file_tree_expand(tree);
@@ -162,13 +163,13 @@ void file_manager_key(editor *e, int key) {
       file_tree_parent(tree);
     break;
   case '\r': case '\n': activate(e); break;
-  case CTRL('g'): case '\x1b': e->sidebar.focused = 0; break;
+  case ALT_CANCEL: case K_CANCEL: e->sidebar.focused = 0; break;
   default: break;
   }
 }
 
 void file_manager_bindings(void) {
-  dispatch_bind_prefix_global('f', open_panel, "f", "File Explorer");
-  dispatch_bind_prefix_global_when('n', rename_selected, "n", "Rename selected file", selected_file);
-  dispatch_bind_prefix_global_when('d', delete_selected, "d", "Delete selected file", selected_file);
+  shortcut_bind_global(BIND_FILES, open_panel, NULL);
+  shortcut_bind_global(BIND_RENAME, rename_selected, selected_file);
+  shortcut_bind_global(BIND_DELETE, delete_selected, selected_file);
 }

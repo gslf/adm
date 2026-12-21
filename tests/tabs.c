@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
   assert(first != second && e.tab_count == 2 && e.windows.count == 1);
   assert(e.view->cy == 1 && e.view->cx == 2 && !e.view->sel_active);
   assert(e.document.views == 5);
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, 'X');
   dispatch_key(&e, '\r');
   workspace *old = tabs_workspace(&e, tabs_find(&e, first));

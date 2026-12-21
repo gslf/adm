@@ -186,7 +186,7 @@ def run(binary):
             assert " [C-x] " in update()
             initial_menu = update(b"\x18")
             assert "][ adm - Command Center" in initial_menu
-            assert "Move between splits" in initial_menu and "?: help" in initial_menu
+            assert "Move between views" in initial_menu and "?: help" in initial_menu
             assert "Next / Previous pane" not in initial_menu and not terminal.cursor_visible
             # Grouped in two columns, the whole menu fits 80x24 without scrolling.
             assert " FILE " in initial_menu and " SPLITS " in initial_menu
@@ -201,7 +201,7 @@ def run(binary):
             mixed = update(b"\x11\r")
             assert mixed.count("alpha è 界") == 4
             popup = update(b"\x18")
-            assert "Move between splits" in popup and "Close split" in popup
+            assert "Move between views" in popup and "Close split" in popup
             assert "}/{" in popup and "Grow / shrink width" in popup
             # A command that cannot run now keeps its row, dimmed.
             assert "Split side by side" in popup and not terminal.cursor_visible
@@ -209,11 +209,11 @@ def run(binary):
             assert " MOVE " in moved and not terminal.cursor_visible
             assert "h/j/k/l: split" in terminal.lines()[-1] and "b: sidebar" in terminal.lines()[-1]
             resize(24, 40)
-            assert "hjkl:split" in terminal.lines()[-1] and "b:sidebar  Esc" in terminal.lines()[-1]
+            assert "hjkl:split" in terminal.lines()[-1] and "b:side Esc/C-g" in terminal.lines()[-1]
             resize(24, 80)
             unchanged = update(b"Xh")
             assert "Xalpha" not in unchanged and "* 2  doc.txt" in unchanged
-            update(b"\x1b")
+            assert " MOVE " not in update(b"\x07")
             update(b"Z\x0cQ")  # C-l moves right, sharing the modified text.
             assert update(b"\x0a").count("ZQalpha") == 4
             update(b"\x18\x13")
@@ -225,10 +225,17 @@ def run(binary):
             menu = update(b"\x18")
             assert "Up/Down: scroll" in menu and "C-s  Save" in menu
             menu = update(b"\x1b[6~" * 6)
-            assert "Close tab" in menu and "C-s  Save" not in menu
+            assert "Close split" in menu and "C-s  Save" not in menu
             update(b"\x07")
             resize(24, 80)
-            update(b"\x18c\x18c\x18c\x1b<")
+            update(b"\x18c\x18c\x18c\x18l")
+            assert "GOTO   s: start   m: middle   e: end" in terminal.lines()[-1]
+            update(b"s")
+            assert terminal.lines()[-1].startswith(" GOTO s") and terminal.col == 7
+            resize(24, 32)
+            assert "s:start m:mid e:end" in terminal.lines()[-1]
+            resize(24, 80)
+            update(b"\r")
             assert update().count("ZQalpha") == 1 and terminal.cursor_visible
             tabbed = update(b"\x14")
             assert "[2/2]" in tabbed and "[Empty]" in tabbed and " FILES *" in tabbed
@@ -237,7 +244,7 @@ def run(binary):
             assert shared_tab.count("ZQalpha") == 2
             original_tab = update(b"\x10")
             assert "[1/2]" in original_tab and original_tab.count("ZQalpha") == 1
-            shared_tab = update(b"\x1b<Y\x0e\x1b<")
+            shared_tab = update(b"\x18ls\rY\x0e\x18ls\r")
             assert "[2/2]" in shared_tab and "YZQalpha" in shared_tab
             narrow = resize(8, 14)
             assert "[2/2]" in narrow
@@ -245,10 +252,10 @@ def run(binary):
             closed_tab = update(b"\x18k")
             assert "Close tab without saving" not in closed_tab and closed_tab.count("YZQalpha") == 1, closed_tab
             help_text = update(b"\x18?")
-            assert "Navigation help" in help_text and "C-h C-j C-k C-l C-b C-n C-p" in help_text
+            assert "Navigation help" in help_text and "Esc / C-g" in help_text
             assert " HELP " in help_text and not terminal.cursor_visible
             update(b"\x1b[6~")
-            assert "Create a named file in an empty split" in update()
+            assert "Go to line or s/m/e" in update()
             update(b"\x1b")
             warning = update(b"!\x18\x03")
             assert "Quit without saving? y=yes / any=no" in warning
@@ -294,14 +301,14 @@ def run_empty(binary):
 
         try:
             empty = update()
-            assert " FILES *" in empty and "C-x N: Create new file" in empty
+            assert " FILES *" in empty and "C-x a: Create new file" in empty
             assert "unchanged" not in empty and not terminal.cursor_visible
             row = next(i for i, line in enumerate(terminal.lines()) if "____   ____" in line)
             column = terminal.lines()[row].index("____   ____")
             assert all(c == 93 for c in terminal.foregrounds[row][column:column + 11])
             assert all(c is None for c in terminal.foregrounds[row][column + 13:column + 36])
             assert 7 <= row <= 17 and column > 45
-            prompt = update(b"\x18N" + "long è file.txt".encode())
+            prompt = update(b"\x18a" + "long è file.txt".encode())
             assert " NEW FILE " in prompt and terminal.cursor_visible
             tiny = resize(5, 9)
             assert "N: " in tiny and terminal.cursor_visible
@@ -313,7 +320,7 @@ def run_empty(binary):
             cancelled = update(b"\x07")
             assert " FILES *" in cancelled and not terminal.cursor_visible
             assert not (root / "long è file.txt").exists()
-            created = update(b"\x18N" + "è.txt".encode() + b"\r")
+            created = update(b"\x18a" + "è.txt".encode() + b"\r")
             assert "è.txt" in created and " FILES *" not in created and terminal.cursor_visible
             assert (root / "è.txt").read_bytes() == b""
             update(b"hello\x18\x13")
@@ -321,17 +328,17 @@ def run_empty(binary):
             tabbed = update(b"\x18t")
             assert "[2/2]" in tabbed and "[Empty]" in tabbed and " FILES *" in tabbed
             # A simple name uses the selected Explorer folder.
-            update(b"\x1b[H\x1b[B\x18Nnested.txt\r")
+            update(b"\x1b[H\x1b[B\x18anested.txt\r")
             assert (root / "folder" / "nested.txt").read_bytes() == b""
-            update(b"\x18t\x1b[H\x1b[B\x18N")
+            update(b"\x18t\x1b[H\x1b[B\x18a")
             absolute = root / "absolute.txt"
             update(str(absolute).encode() + b"\r")
             assert absolute.exists() and not (root / "folder" / "absolute.txt").exists()
-            update(b"\x18t\x18Nexisting.txt\r")
+            update(b"\x18t\x18aexisting.txt\r")
             warning = update()
             assert "already exists" in warning and " NEW FILE " in warning
             assert (root / "existing.txt").read_text() == "unchanged\n"
-            update(b"\x07\x18Nrelative/path.txt\r")
+            update(b"\x07\x18arelative/path.txt\r")
             assert "absolute path" in update()
             update(b"\x07\x18k")
             closed = update(b"\x18\x03")
@@ -373,7 +380,7 @@ def run_directory(binary):
             assert "inside.txt" in opened and "folder" in opened
             assert "outside.txt" not in opened
             # New files default to the opened directory, not the launch directory.
-            created = update(b"\x18Nmade.txt\r")
+            created = update(b"\x18amade.txt\r")
             assert "made.txt" in created and " FILES *" not in created
             assert (project / "made.txt").exists() and not (root / "made.txt").exists()
             update(b"\x18\x03")
@@ -541,7 +548,7 @@ def run_file_manager(binary):
         try:
             update()
             popup = update(b"\x18")
-            assert "File Explorer" in popup and "Move between splits" in popup
+            assert "File Explorer" in popup and "Move between views" in popup
             tree = update(b"f")
             assert " FILES *" in tree
             assert "alpha text" in tree and "界è.txt" in tree
@@ -651,7 +658,7 @@ def run_git(binary, create_repository):
             panel = ready(lambda text: "Staged (2)" in text and "working..." not in text)
             assert " FILES" not in panel and " GIT *" in panel
             assert "s/u stage/unstage" in panel and "S/U stage/unstage all" in panel
-            assert "p/P pull/push" in panel and "b checkout  m merge" in panel
+            assert "< pull      > push" in panel and "b checkout  m merge" in panel
             assert "line?break.txt" in panel and panel.count("dual.txt") == 2
             assert all(row[40] == "|" for row in terminal.grid[1:-1])
             assert not terminal.cursor_visible
@@ -807,14 +814,14 @@ def run_search(binary):
             update(b"\x18rneedle")
             ready("1/1")
             update(b"\rvalue\r")
-            assert "y:replace n:next a:all" in terminal.lines()[-1]
+            assert "y:replace n:next Y:all" in terminal.lines()[-1]
             update(b"y")
             ready("value")
             update(b"\x07\x18\x13")
             assert (root / "nested" / "other.txt").read_text() == "value\n"
             update(b"\x18Rneedle")
             ready("1/2")
-            update(b"\rword\ra")
+            update(b"\rword\rY")
             assert "Replace 2 matches in 1 workspace files" in update()
             update(b"y")
             ready("Replacement finished")
@@ -859,7 +866,7 @@ def run_modal(binary):
             update(b"\x1b")
             assert "LSP  M-x" in update(b"\x18Sneedle\x1bx")
             update(b"\x1b")
-            assert "RENAME New name" in update(b"\x1bxN")
+            assert "RENAME New name" in update(b"\x1bxe")
             assert "Command Center" in update(b"name\x18")
             assert "Navigation help" in update(b"?")
             assert "LSP  M-x" in update(b"\x1bx")
@@ -918,7 +925,7 @@ def run_undo(binary):
             assert " **" not in terminal.lines()[0]
             assert "abc base" in update(b"\x18z")
             assert " **" in terminal.lines()[0]
-            assert "abc defbase" in update(b"\x18Z")
+            assert "abc defbase" in update(b"\x18y")
             assert " **" not in terminal.lines()[0]
             update(b"\x15")  # New vertical split; open the same file.
             shared = update(b"\x1b[B\r")
@@ -978,7 +985,7 @@ def run_lsp(binary):
                 update(b"\x1b")
             assert ("unavailable" in menu or "Cannot start" in menu) and "int value = 42" == filename.read_text().split(';')[0]
             update(b"\x1b")
-            update(b"\x1bxN")
+            update(b"\x1bxe")
             assert "RENAME New name" in terminal.lines()[-1] and terminal.cursor_visible
             update("nuovoè".encode())
             assert "nuovoè" in terminal.lines()[-1]
@@ -994,7 +1001,7 @@ def run_lsp(binary):
                 update()
                 update(b"\x1bx")
                 update(b"\x1b[B\x1b[B\x1b")
-                update(b"\x1bxN")
+                update(b"\x1bxe")
                 update("è界".encode())
                 assert terminal.cursor_visible
                 update(b"\x1b")

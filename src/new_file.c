@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "new_file.h"
 #include "dispatch.h"
@@ -111,7 +112,7 @@ static void rename_file(editor *e) {
 }
 
 void new_file_bindings(void) {
-  dispatch_bind_prefix_when('N', begin, "N", "New file", empty);
+  shortcut_bind(BIND_NEW_FILE, begin, empty);
 }
 
 static int absolute(const char *path) {
@@ -185,7 +186,7 @@ int new_file_key(editor *e, int key) {
   if (!p->active)
     return 0;
   p->error[0] = '\0';
-  if (key == CTRL('g') || key == '\x1b') {
+  if (shortcut_cancel(key)) {
     new_file_shutdown(e);
     sidebar_show(e, SIDEBAR_FILES);
   } else if (key == '\r' || key == '\n') {
@@ -193,36 +194,8 @@ int new_file_key(editor *e, int key) {
       rename_file(e);
     else
       create(e);
-  } else if (key == KEY_LEFT || key == CTRL('b'))
-    p->cursor = grapheme_prev(p->name, p->cursor);
-  else if (key == KEY_RIGHT || key == CTRL('f')) {
-    if (p->cursor < p->length)
-      p->cursor = grapheme_next(p->name, p->cursor);
-  } else if (key == KEY_HOME || key == CTRL('a'))
-    p->cursor = 0;
-  else if (key == KEY_END || key == CTRL('e'))
-    p->cursor = p->length;
-  else if ((key == KEY_BACKSPACE || key == CTRL('h')) && p->cursor > 0) {
-    int start = grapheme_prev(p->name, p->cursor);
-    memmove(p->name + start, p->name + p->cursor, p->length - p->cursor + 1);
-    p->length -= p->cursor - start;
-    p->cursor = start;
-  } else if (key == KEY_DELETE || key == CTRL('d')) {
-    if (p->cursor < p->length) {
-      int end = grapheme_next(p->name, p->cursor);
-      memmove(p->name + p->cursor, p->name + end, p->length - end + 1);
-      p->length -= end - p->cursor;
-    }
-  } else if (key >= 32 && key < KEY_SPECIAL && key != KEY_BACKSPACE) {
-    char seq[4];
-    int n = utf8_encode(key, seq);
-    if (n && p->length + n < (int)sizeof p->name) {
-      memmove(p->name + p->cursor + n, p->name + p->cursor, p->length - p->cursor + 1);
-      memcpy(p->name + p->cursor, seq, n);
-      p->cursor += n;
-      p->length += n;
-    }
-  }
+  } else
+    field_edit(key, p->name, sizeof p->name, &p->length, &p->cursor);
   return 1;
 }
 
@@ -257,7 +230,7 @@ void new_file_draw(const editor *e, abuf *ab) {
                         badge_width(e) == 3 ? e->new_file.rename_path ? "R: " : "N: " : "", e->cols), col;
   int start = offset(e, &col);
   used += screen_text(ab, e->new_file.name + start, e->cols - used);
-  screen_repeat(ab, ' ', e->cols - used);
+  screen_field_hint(ab, e->cols - used);
   theme_append(ab, THEME_NORMAL);
   if (e->rows > 2) {
     screen_position(ab, 0, e->rows - 2);

@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "dispatch.h"
 #include "cursor.h"
 #include "fileio.h"
@@ -294,41 +295,22 @@ void dispatch_init(editor *e) {
   file_manager_init(e);
   git_panel_init(e);
   layout_init(e);
-  // Built-in key bindings.
-  dispatch_bind(KEY_UP,    cursor_up);
-  dispatch_bind(KEY_DOWN,  cursor_down);
-  dispatch_bind(KEY_LEFT,  cursor_left);
-  dispatch_bind(KEY_RIGHT, cursor_right);
-  dispatch_bind(KEY_CTRL_LEFT,        cursor_word_left);
-  dispatch_bind(KEY_CTRL_RIGHT,       cursor_word_right);
-  dispatch_bind(KEY_DELETE,           cmd_delete);
-  dispatch_bind(KEY_BACKSPACE,        cmd_backspace);
-  dispatch_bind(KEY_PGUP,             cursor_page_up);
-  dispatch_bind(KEY_PGDOWN,           cursor_page_down);
-  dispatch_bind(KEY_HOME,             cursor_home);
-  dispatch_bind(KEY_END,              cursor_end);
-
-  // Emacs movement and editing, with terminal navigation keys as aliases.
-  dispatch_bind(CTRL('f'), cursor_right);
-  dispatch_bind(META('b'), cursor_word_left);
-  dispatch_bind(META('f'), cursor_word_right);
-  dispatch_bind(CTRL('a'), cursor_home);
-  dispatch_bind(CTRL('e'), cursor_end);
-  dispatch_bind(META('v'), cursor_page_up);
-  dispatch_bind(CTRL('v'), cursor_page_down);
-  dispatch_bind(META('<'), cursor_file_start);
-  dispatch_bind(META('>'), cursor_file_end);
-  dispatch_bind(KEY_CTRL_HOME, cursor_file_start);
-  dispatch_bind(KEY_CTRL_END, cursor_file_end);
-  dispatch_bind(CTRL('d'), cmd_delete);
-  dispatch_bind(CTRL(' '), cursor_select_toggle);
-  dispatch_bind(CTRL('g'), selection_clear);
-  dispatch_bind('\x1b', selection_clear);
-
-  dispatch_bind_prefix_when(' ', cursor_select_toggle, "SPC",
-                            "Selection mode", has_document);
-  dispatch_bind_prefix(CTRL('s'), cmd_save, "C-s", "Save");
-  dispatch_bind_prefix(CTRL('c'), cmd_quit, "C-c", "Quit");
+  shortcuts_init();
+  shortcut_bind(BIND_CURSOR_UP, cursor_up, NULL);
+  shortcut_bind(BIND_CURSOR_DOWN, cursor_down, NULL);
+  shortcut_bind(BIND_CURSOR_LEFT, cursor_left, NULL);
+  shortcut_bind(BIND_CURSOR_RIGHT, cursor_right, NULL);
+  shortcut_bind(BIND_WORD_LEFT, cursor_word_left, NULL);
+  shortcut_bind(BIND_WORD_RIGHT, cursor_word_right, NULL);
+  shortcut_bind(BIND_DEL, cmd_delete, NULL);
+  shortcut_bind(BIND_BACKSPACE, cmd_backspace, NULL);
+  shortcut_bind(BIND_PAGE_UP, cursor_page_up, NULL);
+  shortcut_bind(BIND_PAGE_DOWN, cursor_page_down, NULL);
+  shortcut_bind(BIND_LINE_START, cursor_home, NULL);
+  shortcut_bind(BIND_LINE_END, cursor_end, NULL);
+  shortcut_bind(BIND_SELECT, cursor_select_toggle, has_document);
+  shortcut_bind(BIND_SAVE, cmd_save, NULL);
+  shortcut_bind(BIND_QUIT, cmd_quit, NULL);
 
   dispatch_register(undo_module());
   dispatch_register(lsp_module());
@@ -342,7 +324,7 @@ void dispatch_init(editor *e) {
   file_manager_bindings();
   git_panel_bindings();
   new_file_bindings();
-  dispatch_bind_prefix_global('w', cmd_wrap, "w", "Word wrap");
+  shortcut_bind_global(BIND_WRAP, cmd_wrap, NULL);
   navigation_bindings();
 }
 
@@ -375,7 +357,7 @@ static void edit_key(editor *e, int key) {
 }
 
 static int creation_key(int key) {
-  return key == CTRL('q') || key == CTRL('u') || key == CTRL('t');
+  return key == ALT_HORIZONTAL || key == ALT_VERTICAL || key == ALT_TAB;
 }
 
 static void cancel_confirmation(editor *e) {
@@ -387,17 +369,17 @@ static void cancel_confirmation(editor *e) {
     cancel(e);
 }
 
-// Global menu keys and Esc must run before any prompt or module consumes input.
+// Global menu and cancellation keys must run before any prompt or module consumes input.
 static int cancel_modes(editor *e) {
   int active = e->prefix_active || e->move_active || e->help_active ||
       e->confirmation || e->new_file.active || search_active(e) ||
       lsp_modal(e) || plugins_modal(e) || e->git.mode != GIT_FILES;
   cancel_confirmation(e);
   if (e->new_file.active)
-    new_file_key(e, '\x1b');
+    new_file_key(e, K_CANCEL);
   search_cancel(e);
   if (plugins_modal(e))
-    plugins_key(e, '\x1b');
+    plugins_key(e, K_CANCEL);
   lsp_cancel(e);
   e->prefix_active = e->move_active = e->help_active = 0;
   e->git.mode = GIT_FILES;
@@ -408,18 +390,18 @@ static void dispatch_key_impl(editor *e, int key) {
   if (key == KEY_NONE)
     return;
   e->notice[0] = '\0';
-  if (key == '\x1b') {
+  if (shortcut_cancel(key)) {
     if (!cancel_modes(e)) {
       e->sidebar.focused = 0;
       selection_clear(e);
     }
     return;
   }
-  if (key == CTRL('x') || key == META('x')) {
-    if (key == CTRL('x') && e->prefix_active)
+  if (key == K_COMMANDS || key == K_LSP) {
+    if (key == K_COMMANDS && e->prefix_active)
       return;
     cancel_modes(e);
-    if (key == CTRL('x')) {
+    if (key == K_COMMANDS) {
       e->prefix_active = 1;
       e->prefix_scroll = 0;
     } else
@@ -446,7 +428,7 @@ static void dispatch_key_impl(editor *e, int key) {
   if (plugins_modal(e) && plugins_key(e, key)) return;
   if (lsp_modal(e) && lsp_key(e, key)) return;
   int slot = key_slot(key);
-  if (key == META('c') && !e->help_active && !search_active(e) && !git_panel_prompt(e)) {
+  if (key == K_USER && !e->help_active && !search_active(e) && !git_panel_prompt(e)) {
     e->move_active = 0;
     plugins_key(e, key);
     return;
@@ -473,7 +455,7 @@ static void dispatch_key_impl(editor *e, int key) {
       if (!binding->preserve_focus)
         e->sidebar.focused = 0;
       cmd(e);
-    } else if (key != CTRL('g') && key != '\x1b') {
+    } else {
       // Unknown or dimmed suffix: keep the choices visible, and say why a
       // dimmed one did nothing.
       const command_binding *dimmed = dispatch_prefix_lookup(key);
@@ -490,7 +472,7 @@ static void dispatch_key_impl(editor *e, int key) {
     return;
   }
 
-  // An active prompt owns its keys, including C-g for cancellation.
+  // An active prompt owns its editing keys before focus shortcuts.
   for (int i = 0; i < nmods; i++)
     if (mods[i]->on_key && mods[i]->on_key(e, key)) {
       return;
@@ -551,6 +533,13 @@ static void binding_name(int slot, char *name, size_t size) {
     snprintf(name, size, "SPC");
   else
     snprintf(name, size, "%c", slot);
+}
+
+void dispatch_key_name(int key, char *name, size_t size) {
+  if (key == '\t' || key == '\r')
+    snprintf(name, size, "%s", key == '\t' ? "Tab" : "Enter");
+  else
+    binding_name(key_slot(key), name, size);
 }
 
 void dispatch_direct_bindings(command cmd, char *keys, size_t size) {
@@ -756,7 +745,7 @@ static int read_character(unsigned char b) {
 // Whether Meta with this character does anything, so that Esc followed by it
 // can stand for the combination on terminals without a usable Alt key.
 static int meta_character(int c) {
-  return c == 'x' || c == 'c' || cmds[key_slot(META(c))];
+  return META(c) == K_LSP || META(c) == K_USER || cmds[key_slot(META(c))];
 }
 
 // When Esc last arrived on its own, for the Esc-then-key form of Meta.

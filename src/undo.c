@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "undo.h"
 #include "cursor.h"
 #include "dispatch.h"
@@ -564,7 +565,7 @@ void undo_begin(editor *e, int key) {
     s->before = *e->view;
     s->key = key;
     s->kind = key == KEY_BACKSPACE                                     ? 2
-              : key == KEY_DELETE || key == CTRL('d')                  ? 3
+              : key == K_DEL || key == ALT_DEL                         ? 3
               : key >= 128 && key < KEY_SPECIAL                        ? 1
               : key >= 32 && key < 127 && (isalnum(key) || key == '_') ? 1
                                                                        : 0;
@@ -779,11 +780,9 @@ static int can_redo(const editor *e) {
 }
 static void init(editor *e) {
   e->undo = calloc(1, sizeof *e->undo);
-  dispatch_bind(CTRL('z'), undo_command);
-  dispatch_bind(META('z'), redo_command);
-  dispatch_bind_prefix_when('z', undo_command, "z", "Undo", can_undo);
-  dispatch_bind_prefix_when('Z', redo_command, "Z", "Redo", can_redo);
-  dispatch_pair_prefix('z', 'Z', "Undo / redo");
+  shortcut_bind(BIND_UNDO, undo_command, can_undo);
+  shortcut_bind(BIND_REDO, redo_command, can_redo);
+  dispatch_pair_prefix(K_UNDO, K_REDO, "Undo / redo");
 }
 static void changed(editor *e) {
   if (e->undo && !e->undo->depth)

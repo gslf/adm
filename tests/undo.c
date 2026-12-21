@@ -245,7 +245,7 @@ int main(int argc, char **argv) {
   assert(!e.document.dirty);
   prefix(&e, 'z');
   assert(!e.document.buf.nlines && e.document.dirty);
-  prefix(&e, 'Z');
+  prefix(&e, 'y');
   content(&e.document, "abc");
   assert(!e.document.dirty);
   dispatch_key(&e, CTRL('z'));
@@ -299,7 +299,7 @@ int main(int argc, char **argv) {
   content(&e.document, "one\ntwo\nthree");
   assert(e.view->sel_active && e.view->cx == 2 && e.view->cy == 2);
   dispatch_key(&e, CTRL('g'));
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, CTRL('y'));
   content(&e.document, "ne\ntwo\nthone\ntwo\nthree");
   dispatch_key(&e, CTRL('z'));
@@ -357,7 +357,7 @@ int main(int argc, char **argv) {
   dispatch_key(&e, '\r');
   type(&e, "X");
   dispatch_key(&e, '\r');
-  dispatch_key(&e, 'a');
+  dispatch_key(&e, 'Y');
   for (int i = 0; i < 20 && strcmp(buffer_line(&e.document.buf, 1), "next X");
        i++)
     dispatch_tick(&e);
@@ -379,7 +379,7 @@ int main(int argc, char **argv) {
   dispatch_key(&e, '\r');
   type(&e, "aa");
   dispatch_key(&e, '\r');
-  dispatch_key(&e, 'a');
+  dispatch_key(&e, 'Y');
   for (int i = 0; i < 5; i++)
     dispatch_tick(&e);
   dispatch_key(&e, CTRL('g'));

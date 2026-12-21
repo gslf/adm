@@ -150,7 +150,7 @@ int main(int argc, char **argv) {
   dispatch_register(search_module());
   dispatch_init(&e);
   type(&e, "abc\ndef\nghi");
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   assert(listed(&e, 'q') && listed(&e, 'u'));
   const char *contextual = "][}{c";
   for (const char *key = contextual; *key; key++)
@@ -202,7 +202,7 @@ int main(int argc, char **argv) {
   tracked->sely = 2;
   tracked->selx = 3;
   tracked->sel_mode = tracked->sel_active = 1;
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, CTRL(' '));
   dispatch_key(&e, KEY_DOWN);
   dispatch_key(&e, KEY_DOWN);
@@ -272,16 +272,16 @@ int main(int argc, char **argv) {
   assert(!layout_resize(&e, LAYOUT_VERTICAL, -1));
   layout_close(&e);
   assert(e.windows.count == 1 && e.document.dirty);
-  dispatch_key(&e, META('>'));
+  cursor_file_end(&e);
   type(&e, "\nabcdefghijkl\nx\nabcdefghijkl");
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, KEY_DOWN);
   dispatch_key(&e, CTRL('e'));
   dispatch_key(&e, KEY_DOWN);
   assert(e.view->cy == 2 && e.view->cx == 1 && e.view->sticky == 12);
   assert(test_shared_split(&e, LAYOUT_VERTICAL));
   layout_focus(&e, 1);
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   type(&e, "!");
   layout_focus(&e, -1);
   assert(e.view->cx == 1 && e.view->sticky == 12);

@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "clipboard.h"
 #include "command_menu.h"
 #include "cursor.h"
@@ -137,8 +138,51 @@ static int only_in_split(const editor *e) {
   return e->windows.count > 1;
 }
 
+static int key_context(const shortcut *s, int alternate) {
+  if (s->group <= GROUP_FOOTER)
+    return alternate ? GROUP_EDITOR : GROUP_FILE;
+  if (s->group == GROUP_GLOBAL || (s->group == GROUP_MOVE && alternate))
+    return GROUP_EDITOR;
+  return s->group;
+}
+
+static void check_registry(void) {
+  for (int i = 0; i < BIND_COUNT; i++) {
+    const shortcut *s = &shortcuts[i];
+    if (s->group <= GROUP_FOOTER) {
+      const command_binding *b = dispatch_prefix_lookup(s->key);
+      assert(b && !strcmp(b->label, s->label) && !strcmp(b->keys, s->name));
+      if (s->alternate != KEY_NONE) {
+        char keys[64];
+        dispatch_direct_bindings(b->cmd, keys, sizeof keys);
+        assert(!strcmp(keys, s->other));
+      }
+    }
+    int paired = 0;
+    for (int j = 0; j < BIND_COUNT; j++) {
+      const shortcut *t = &shortcuts[j];
+      if (s->group == t->group && t->key == s->key + 'a' - 'A')
+        paired = 1;
+      // A prefix suffix and a direct key belong to different contexts.
+      if (i != j && key_context(s, 0) == key_context(t, 0))
+        assert(s->key != t->key);
+      if (key_context(s, 0) == key_context(t, 1))
+        assert(s->key != t->alternate);
+      if (i != j && s->alternate != KEY_NONE && key_context(s, 1) == key_context(t, 1))
+        assert(s->alternate != t->alternate);
+    }
+    if (s->key >= 'A' && s->key <= 'Z') assert(paired);
+  }
+}
+
 int main(int argc, char **argv) {
   assert(argc == 2);
+  if (!strcmp(argv[1], "--print-help")) {
+    shortcuts_init();
+    for (int i = 0; i < shortcut_help_count(); i++)
+      puts(shortcut_help_line(i));
+    return 0;
+  }
 #ifndef _WIN32
   test_reader();
   test_escape_prefix();
@@ -148,9 +192,14 @@ int main(int argc, char **argv) {
   dispatch_register(clipboard_module());
   dispatch_register(search_module());
   dispatch_init(&e);
+  check_registry();
+  prefix(&e, 'l');
+  type(&e, "m\n");
+  assert(!search_active(&e) && e.view->cy == 0 && e.view->cx == 0);
   type(&e, "abc def\nghi\nabc");
 
-  dispatch_key(&e, META('<'));
+  prefix(&e, 'l');
+  type(&e, "s\n");
   assert(e.view->cx == 0 && e.view->cy == 0);
   dispatch_key(&e, CTRL('f'));
   assert(e.view->cx == 1 && !e.view->sel_mode);
@@ -171,10 +220,32 @@ int main(int argc, char **argv) {
   assert(e.view->cy == 2);
   dispatch_key(&e, META('v'));
   assert(e.view->cy == 0);
-  dispatch_key(&e, META('>'));
+  prefix(&e, 'l');
+  type(&e, "e\n");
   assert(e.view->cy == 2 && e.view->cx == 3);
 
-  dispatch_key(&e, META('<'));
+  prefix(&e, 'l');
+  type(&e, "xm9");
+  assert(search_active(&e) && e.view->cy == 1 && e.view->cx == 0);
+  dispatch_key(&e, KEY_BACKSPACE);
+  assert(e.view->cy == 2 && e.view->cx == 3);
+  type(&e, "m\n");
+  assert(!search_active(&e) && e.view->cy == 1 && e.view->cx == 0);
+  const int removed[] = {META('<'), META('>'), KEY_CTRL_HOME, KEY_CTRL_END};
+  for (size_t i = 0; i < sizeof removed / sizeof removed[0]; i++) {
+    dispatch_key(&e, removed[i]);
+    assert(e.view->cy == 1 && e.view->cx == 0);
+  }
+  dispatch_key(&e, CTRL(' '));
+  prefix(&e, 'l');
+  type(&e, "e");
+  assert(e.view->sel_active && selection_char_count(&e) == 7);
+  dispatch_key(&e, '\x1b');
+  assert(e.view->cy == 1 && e.view->sel_mode && !e.view->sel_active);
+  prefix(&e, 'l');
+  type(&e, "s\n");
+  assert(e.view->sel_active && selection_char_count(&e) == 8);
+  dispatch_key(&e, CTRL('g'));
   dispatch_key(&e, CTRL(' '));
   dispatch_key(&e, CTRL('f'));
   dispatch_key(&e, CTRL('x'));
@@ -215,11 +286,11 @@ int main(int argc, char **argv) {
   assert(!strcmp(buffer_line(&e.document.buf, 0), "abc def"));
 #endif
 
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, CTRL('d'));
   assert(!strcmp(buffer_line(&e.document.buf, 0), "bc def"));
   dispatch_key(&e, 'a');
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, CTRL('s'));
   type(&e, "abc");
   unsigned long long matches; int done = 0;
@@ -241,15 +312,21 @@ int main(int argc, char **argv) {
   assert(!e.view->sel_active && e.view->cy == 0 && e.view->cx == 0);
 
   prefix(&e, 'l');
-  type(&e, "2");
+  type(&e, "123");
+  dispatch_key(&e, CTRL('b'));
+  dispatch_key(&e, CTRL('d'));
+  dispatch_key(&e, CTRL('a'));
+  dispatch_key(&e, CTRL('f'));
+  dispatch_key(&e, CTRL('h'));
+  type(&e, "s"); // A letter cannot be inserted into the line number.
   assert(e.view->cy == 1);
   dispatch_key(&e, CTRL('g'));
   assert(e.view->cy == 0);
   prefix(&e, 'l');
   type(&e, "999");
   dispatch_key(&e, '\r');
-  assert(e.view->cy == 2);
-  dispatch_key(&e, META('<'));
+  assert(e.view->cy == 2 && e.view->cx == 0);
+  cursor_file_start(&e);
   cursor_screen_bottom(&e);
   assert(e.view->cy == 2);
 
@@ -266,11 +343,15 @@ int main(int argc, char **argv) {
          strstr(menu, " EDIT ") < strstr(menu, " SEARCH "));
   assert(strstr(menu, " SPLITS ") && strstr(menu, " TABS ") && !strstr(menu, " MORE "));
   assert(strstr(menu, "C-s  Save") && strstr(menu, "]/[  Grow / shrink height"));
+  const char *nav = strstr(menu, " NAVIGATION ");
+  assert(nav && strstr(nav, "m    Move between views") && strstr(nav, "l    Go to line or s/m/e"));
+  assert(strstr(menu, "z/y  Undo / redo") && strstr(menu, "a    Create new file"));
+  assert(!dispatch_prefix_lookup('N') && !dispatch_prefix_lookup('Z'));
   // Direct shortcuts sit at the right of their row.
   assert(on_one_line(menu, "SPC  Selection mode", "C-SPC"));
   assert(on_one_line(menu, "s    Search file", "C-s"));
   assert(!on_one_line(menu, "C-s  Save", "C-s"));
-  assert(on_one_line(menu, "?: help", "Esc: close") && !strstr(menu, "Up/Down: scroll"));
+  assert(on_one_line(menu, "?: help", "Esc/C-g: close") && !strstr(menu, "Up/Down: scroll"));
   assert(!strstr(menu, "Help")); // ? lives in the bottom bar, not in a group
 
   // A command that cannot run now keeps its place, dimmed, and its key says
@@ -299,12 +380,12 @@ int main(int argc, char **argv) {
   dispatch_bind(CTRL('p'), cursor_up);
   dispatch_bind(CTRL('n'), cursor_down);
   dispatch_bind_prefix('p', cursor_up, "p", "Move up");
-  dispatch_bind_prefix('<', cursor_file_start, "<", "File start");
+  dispatch_bind_prefix('b', cursor_word_left, "b", "Word left");
   dispatch_key(&e, CTRL('x'));
   frame_text(&e, menu, sizeof menu);
   assert(strstr(menu, " MORE ") && strstr(menu, "p    Move up"));
   assert(on_one_line(menu, "Move up", "C-p, Up"));
-  assert(on_one_line(menu, "<    File start", "M-<, C-Home"));
+  assert(on_one_line(menu, "b    Word left", "M-b, C-Left"));
   dispatch_bind(KEY_UP, NULL);
   frame_text(&e, menu, sizeof menu);
   assert(on_one_line(menu, "Move up", "C-p") && !strstr(menu, "C-p, Up"));

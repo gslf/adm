@@ -83,6 +83,7 @@ const command_binding *dispatch_prefix_find(const editor *e, int key);
 const command_binding *dispatch_prefix_entry(int index);
 const command_binding *dispatch_prefix_lookup(int key);
 int dispatch_prefix_available(const editor *e, const command_binding *binding);
+void dispatch_key_name(int key, char *name, size_t size);
 void dispatch_direct_bindings(command cmd, char *keys, size_t size);
 void dispatch_register(module *m);         // register a module
 void dispatch_init(editor *e);             // set up default bindings, init modules

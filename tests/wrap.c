@@ -122,7 +122,7 @@ int main(int argc, char **argv) {
   // C-x w turns wrapping off everywhere: lines scroll sideways again.
   prefix(&e, 'w');
   assert(!e.wrap_enabled && !strcmp(e.notice, "Word wrap off"));
-  dispatch_key(&e, META('<'));
+  cursor_file_start(&e);
   dispatch_key(&e, KEY_DOWN);
   dispatch_key(&e, CTRL('e'));
   screen_cell(&e, &x, &y);

@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "search.h"
 #include "screen.h"
@@ -296,7 +297,7 @@ void screen_empty(abuf *ab, rect area) {
     screen_text(ab, large ? name[row] : "adm", area.x + area.width - x - used);
   }
   if (y + height + 1 < area.y + area.height) {
-    const char *hint = "C-x N: Create new file";
+    const char *hint = new_file_hint;
     int length = (int)strlen(hint);
     int left = area.x + (area.width > length ? (area.width - length) / 2 : 0);
     screen_position(ab, left, y + height + 1);
@@ -390,10 +391,25 @@ static void draw_file_manager(editor *e, abuf *ab) {
   }
   screen_position(ab, area.x, area.y + area.height - 1);
   append_str(ab, tree->error[0] ? WARNING_COLOURS : theme_colour(THEME_MUTED));
-  screen_text(ab, tree->error[0] ? tree->error : "Enter: open  C-x: commands", area.width);
+  char hint[64];
+  snprintf(hint, sizeof hint, "Enter: open  %s: commands", shortcuts[BIND_COMMANDS].name);
+  screen_text(ab, tree->error[0] ? tree->error : hint, area.width);
   append_str(ab, theme_colour(THEME_MUTED));
   screen_fill(ab, (rect){area.width, area.y, 1, area.height}, '|');
   append_str(ab, theme_colour(THEME_NORMAL));
+}
+
+void screen_field_hint(abuf *ab, int remaining) {
+  char hint[80];
+  int length = snprintf(hint, sizeof hint, "  Enter: confirm  %s: cancel ", cancel_keys);
+  if (remaining < length)
+    length = snprintf(hint, sizeof hint, "  Enter  %s ", cancel_keys);
+  if (remaining < length) {
+    screen_repeat(ab, ' ', remaining);
+    return;
+  }
+  screen_repeat(ab, ' ', remaining - length);
+  screen_text(ab, hint, length);
 }
 
 static void draw_bottom(editor *e, abuf *ab) {
@@ -405,23 +421,28 @@ static void draw_bottom(editor *e, abuf *ab) {
     snprintf(text, sizeof text, " %s y=yes / any=no", e->confirmation_prompt);
   } else if (e->move_active) {
     append_str(ab, STATUS_COLOURS);
-    snprintf(text, sizeof text, "%s", e->cols >= 50 ?
-        " MOVE h/j/k/l: split   n/p: tab   b: sidebar   Esc" :
-        e->cols >= 40 ? " MOVE hjkl:split n/p:tab  b:sidebar  Esc" :
-        e->cols >= 32 ? " MOVE hjkl:split np:tab b Esc" :
-        " MOVE hjkl np b Esc");
+    if (e->cols >= 55)
+      snprintf(text, sizeof text, " MOVE %s   %s", move_hint, cancel_keys);
+    else if (e->cols >= 40)
+      snprintf(text, sizeof text, " MOVE %c%c%c%c:split %c%c:tab %c:side %s",
+               K_LEFT, K_DOWN, K_UP, K_RIGHT, K_NEXT, K_PREV, K_SIDE, cancel_keys);
+    else
+      snprintf(text, sizeof text, " MOVE %c%c%c%c %c%c %c %s",
+               K_LEFT, K_DOWN, K_UP, K_RIGHT, K_NEXT, K_PREV, K_SIDE, cancel_keys);
   } else if (e->help_active) {
     append_str(ab, STATUS_COLOURS);
-    snprintf(text, sizeof text, " HELP  Up/Down: scroll  ESC: close");
+    snprintf(text, sizeof text, " HELP  Up/Down: scroll  %s: close", cancel_keys);
   } else if (e->notice[0]) {
     append_str(ab, WARNING_COLOURS);
     snprintf(text, sizeof text, " %s", e->notice);
   } else if (!e->view->doc) {
     append_str(ab, STATUS_COLOURS);
-    snprintf(text, sizeof text, " [C-x]  Select a file  |  C-x N: Create new file");
+    snprintf(text, sizeof text, " [%s]  Select a file  |  %s",
+             shortcuts[BIND_COMMANDS].name, new_file_hint);
   } else {
     append_str(ab, STATUS_COLOURS);
-    used = screen_text(ab, " [C-x] ", e->cols);
+    snprintf(text, sizeof text, " [%s] ", shortcuts[BIND_COMMANDS].name);
+    used = screen_text(ab, text, e->cols);
     if (e->view->doc->readonly)
       used += screen_text(ab, " DIFF ", e->cols - used);
     if ((e->view->sel_mode || e->view->sel_active) && e->cols - used >= 8) {

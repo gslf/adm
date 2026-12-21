@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "git_panel.h"
 #include "dispatch.h"
 #include "path.h"
@@ -230,7 +231,10 @@ static void open_panel(editor *e) {
 static int saved(editor *e) {
   if (!documents_unsaved_in(e, e->git.repo.root))
     return 1;
-  message(&e->git, 1, "Save modified buffers first (C-x C-s)");
+  char hint[96];
+  snprintf(hint, sizeof hint, "Save modified buffers first (%s %s)",
+           shortcuts[BIND_COMMANDS].name, shortcuts[BIND_SAVE].name);
+  message(&e->git, 1, hint);
   return 0;
 }
 
@@ -387,8 +391,8 @@ static void activate_branch(editor *e) {
 static void input_key(editor *e, int key) {
   git_panel *panel = &e->git;
   char *input = panel->input;
-  int cursor = panel->input_cursor, length = panel->input_length;
-  if (key == CTRL('g') || key == '\x1b') {
+  int length = panel->input_length;
+  if (shortcut_cancel(key)) {
     panel->mode = GIT_FILES;
     return;
   }
@@ -408,39 +412,14 @@ static void input_key(editor *e, int key) {
     }
     return;
   }
-  if (key == KEY_LEFT || key == CTRL('b'))
-    panel->input_cursor = grapheme_prev(input, cursor);
-  else if (key == KEY_RIGHT || key == CTRL('f'))
-    panel->input_cursor = cursor < length ? grapheme_next(input, cursor) : length;
-  else if (key == KEY_HOME || key == CTRL('a'))
-    panel->input_cursor = 0;
-  else if (key == KEY_END || key == CTRL('e'))
-    panel->input_cursor = length;
-  else if ((key == KEY_BACKSPACE || key == CTRL('h')) && cursor > 0) {
-    int start = grapheme_prev(input, cursor);
-    memmove(input + start, input + cursor, (size_t)(length - cursor + 1));
-    panel->input_length -= cursor - start;
-    panel->input_cursor = start;
-  } else if ((key == KEY_DELETE || key == CTRL('d')) && cursor < length) {
-    int end = grapheme_next(input, cursor);
-    memmove(input + cursor, input + end, (size_t)(length - end + 1));
-    panel->input_length -= end - cursor;
-  } else if (key >= 32 && key < KEY_SPECIAL && key != KEY_BACKSPACE) {
-    char bytes[4];
-    int count = utf8_encode(key, bytes);
-    if (count && length + count < (int)sizeof panel->input) {
-      memmove(input + cursor + count, input + cursor, (size_t)(length - cursor + 1));
-      memcpy(input + cursor, bytes, (size_t)count);
-      panel->input_length += count;
-      panel->input_cursor += count;
-    }
-  }
+  field_edit(key, input, sizeof panel->input, &panel->input_length,
+             &panel->input_cursor);
 }
 
 void git_panel_key(editor *e, int key) {
   git_panel *panel = &e->git;
   if (panel->action != GIT_IDLE) {
-    if (key == CTRL('g') || key == '\x1b')
+    if (shortcut_cancel(key))
       e->sidebar.focused = 0;
     return;
   }
@@ -448,7 +427,7 @@ void git_panel_key(editor *e, int key) {
     input_key(e, key);
     return;
   }
-  if (key == CTRL('g') || key == '\x1b') {
+  if (shortcut_cancel(key)) {
     if (panel->mode != GIT_FILES)
       panel->mode = GIT_FILES;
     else
@@ -464,23 +443,23 @@ void git_panel_key(editor *e, int key) {
   if (key == KEY_DOWN) { if (*selected + 1 < count) (*selected)++; return; }
   if (key == KEY_HOME || key == META('<')) { *selected = 0; return; }
   if (key == KEY_END || key == META('>')) { *selected = count ? count - 1 : 0; return; }
-  if (key == KEY_PGUP || key == META('v')) { *selected = *selected > page ? *selected - page : 0; return; }
-  if (key == KEY_PGDOWN || key == CTRL('v')) { *selected += page; if (*selected >= count) *selected = count ? count - 1 : 0; return; }
+  if (key == KEY_PGUP || key == K_PAGE_UP) { *selected = *selected > page ? *selected - page : 0; return; }
+  if (key == KEY_PGDOWN || key == K_PAGE_DOWN) { *selected += page; if (*selected >= count) *selected = count ? count - 1 : 0; return; }
   if (picking) {
     if (key == '\r' || key == '\n')
       activate_branch(e);
     return;
   }
-  if (key == 'r') { message(panel, 0, "Git uses saved files"); refresh(e); return; }
-  if (!panel->repo.root) { message(panel, 1, "Not in a Git repository; r retries"); return; }
+  if (key == K_REFRESH) { message(panel, 0, "Git uses saved files"); refresh(e); return; }
+  if (!panel->repo.root) { message(panel, 1, "Not in a Git repository. Refresh to retry."); return; }
   switch (key) {
-  case '\r': case '\n': case 'd': selected_file(e, 1); break;
-  case 'o': selected_file(e, 0); break;
-  case 's': stage(e, 0, 0); break;
-  case 'u': stage(e, 1, 0); break;
-  case 'S': stage(e, 0, 1); break;
-  case 'U': stage(e, 1, 1); break;
-  case 'c':
+  case ALT_DIFF: case '\n': case K_DIFF: selected_file(e, 1); break;
+  case K_OPEN: selected_file(e, 0); break;
+  case K_STAGE: stage(e, 0, 0); break;
+  case K_UNSTAGE: stage(e, 1, 0); break;
+  case K_STAGE_ALL: stage(e, 0, 1); break;
+  case K_UNSTAGE_ALL: stage(e, 1, 1); break;
+  case K_COMMIT:
     if (panel->repo.conflicts)
       message(panel, 1, "Resolve and stage conflicts first");
     else if (!panel->repo.staged)
@@ -488,23 +467,23 @@ void git_panel_key(editor *e, int key) {
     else
       begin_input(panel, GIT_MESSAGE);
     break;
-  case 'p':
+  case K_PULL:
     if (saved(e)) {
       const char *args[] = {"pull", "--ff-only", NULL};
       start(e, GIT_PULL, panel->repo.root, args);
     }
     break;
-  case 'P': {
+  case K_PUSH: {
     const char *args[] = {"push", NULL};
     start(e, GIT_PUSH, panel->repo.root, args);
     break;
   }
-  case 'b': branches(e, 0); break;
-  case 'm': branches(e, 1); break;
+  case K_CHECKOUT: branches(e, 0); break;
+  case K_MERGE: branches(e, 1); break;
   default: break;
   }
 }
 
 void git_panel_bindings(void) {
-  dispatch_bind_prefix_global('g', open_panel, "g", "Git Manager");
+  shortcut_bind_global(BIND_GIT, open_panel, NULL);
 }

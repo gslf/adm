@@ -3,74 +3,143 @@
 ## In-editor help
 
 The following quick reference is also displayed by `C-x ?`. Use Up/Down or
-PgUp/PgDown to scroll and Esc to close it.
+PgUp/PgDown to scroll and Esc or `C-g` to close it.
 
 ```text
 ][ adm - Navigation help
+Open menus anywhere with C-x or M-x.
+Uppercase widens the scope.
 
-C-x m      Enter MOVE mode; ESC returns to editing
-h j k l    Move left / down / up / right between splits
-n / p      Next / previous tab (wrap at the ends)
-b          Focus the sidebar; l returns to the editor
-At a split edge, movement wraps to the opposite side.
+MENUS
+C-x              Command Center
+M-x              Language server
+M-c              User Center
+Esc / C-g        Cancel
 
-C-h C-j C-k C-l C-b C-n C-p
-           Same moves immediately, without entering MOVE
-Arrows move the text cursor or sidebar selection normally.
-Backspace deletes; Enter inserts a newline (C-j moves down).
-Text-entry prompts keep their own editing keys.
-Esc        Cancel current mode, menu or confirmation
-C-x / M-x  Open menus anywhere; cancel the current prompt
-C-x C-c    Quit from any mode (confirms unsaved edits)
+COMMAND CENTER
+C-x C-s          Save
+C-x a            Create new file
+C-x C-c          Quit
+C-x SPC / C-SPC  Selection mode
+C-x z / C-z      Undo
+C-x y / M-z      Redo
+C-x w            Word wrap
+C-x m            Move between views
+C-x l            Go to line or s/m/e
+C-x t / C-t      New tab
+C-x k            Close tab
+C-x f            File Explorer
+C-x g            Git Manager
+C-x n            Rename selected file
+C-x d            Delete selected file
+C-x s / C-s      Search file
+C-x S            Search workspace
+C-x r            Replace in file
+C-x R            Replace in workspace
+C-x q / C-q      Split above / below
+C-x u / C-u      Split side by side
+C-x c            Close split
+C-x ]            Grow height
+C-x [            Shrink height
+C-x }            Grow width
+C-x {            Shrink width
+C-x ?            Help
 
-C-x f      Open File Explorer with focus
-C-x n      Rename selected Explorer file
-C-x d      Delete selected Explorer file (confirmation)
-C-x g      Open Git Manager with focus
-C-x l      Go to Line
-C-x w      Toggle word wrap (on by default)
-C-s / C-x s  Search current file; C-x S searches workspace
-C-x r / R  Search and replace in file / workspace
-Tab        Toggle TEXT / REGEX while entering a query
-Up / Down  Previous / next occurrence (C-r / C-s)
-Enter      Accept query; then enter replacement if needed
-y / n / a  Replace one / next / all after replacement entry
-Workspace replace-all confirms and writes saved files.
-C-t        New empty tab (also C-x t)
-C-q        Empty split above-below (also C-x q)
-C-u        Empty split side by side (also C-x u)
-C-x N      Create a named file in an empty split
-C-x } / {  Grow / shrink focused split or sidebar width
-C-x c      Close current split
-C-x k      Close current tab and all its splits
-Unsaved last references require confirmation before closing.
-C-SPC      Toggle selection mode (also C-x SPC)
-M-w / C-w / C-y  Copy / cut / paste the selection
-C-z / M-z  Undo / redo (also C-x z / C-x Z)
-C-x C-s    Save; C-x C-c quits
-Quick tab/split creation also works in MOVE.
+MOVE
+h / C-h          Left split
+j / C-j          Split below
+k / C-k          Split above
+l / C-l          Right split / editor
+n / C-n          Next tab
+p / C-p          Previous tab
+b / C-b          Focus sidebar
+Repeat moves until Esc/C-g.
+Splits and tabs wrap at the edges.
 
-M-x        LSP menu (Alt-x or Esc then x)
-s/x/r      Start / stop / restart language server
-h/d/c      Symbol information / definition / completion
-n/p        Next / previous diagnostic
-N/f        Rename symbol / format current file
-a/t/?      Automatic startup / syntax colours / LSP help
+GOTO
+s                start
+m                middle
+e                end
+Type a line number or a letter.
+Enter accepts the preview.
 
-M-c        User Center (Alt-c or Esc then c)
-Up/Down    Choose a plugin command; Enter or its key runs it
-Esc / C-g  Close User Center; see HELP.md for configuration
-~/.adm.conf  Optional theme and C plugin configuration
+TEXT FIELDS
+Left / C-b       Move left
+Right / C-f      Move right
+Home / C-a       Start of field
+End / C-e        End of field
+Backspace / C-h  Delete backward
+Del / C-d        Delete forward
 
-Up/Down or PgUp/PgDown scroll; ESC closes this help
+SEARCH INPUT
+Tab              Toggle text / regex
+Up / C-r         Previous match
+Down / C-s       Next match
+
+REPLACE ACTIONS
+y                replace
+n                next
+Y                all
+Confirm to write workspace changes.
+
+GIT
+d / Enter        Show diff
+o                Open file
+s                Stage file
+u                Unstage file
+S                Stage all
+U                Unstage all
+c                Commit
+r                Refresh
+<                Pull
+>                Push
+b                Switch / new branch
+m                Merge
+
+LSP
+s                Start server
+x                Stop server
+r                Restart server
+h                Symbol information
+d                Go to definition
+c                Complete at cursor
+e                Rename symbol
+f                Format file
+n                Next diagnostic
+p                Previous diagnostic
+a                Automatic servers
+t                Syntax highlighting
+?                LSP help
+
+EDITOR
+M-b / C-Left     Previous word
+M-f / C-Right    Next word
+C-a / Home       Start of line
+C-e / End        End of line
+M-v / PgUp       Page up
+C-v / PgDn       Page down
+M-w              Copy
+C-w              Cut
+C-y              Paste
+Left             Move left
+Right / C-f      Move right
+Up               Move up
+Down             Move down
+Backspace        Delete backward
+Del / C-d        Delete forward
+
+USER CENTER
+Up/Down selects a plugin command.
+Enter or its key runs it.
+See HELP.md for plugin examples.
 ```
 
 ## Controls
 
 `C-` means Ctrl; `M-` means Alt, or Esc followed by the key.
 
-`Esc` cancels the current mode, menu or confirmation. `C-x` opens the Command
-Center and `M-x` opens the LSP menu from every screen, including search,
+Esc and `C-g` both cancel the current mode, menu or confirmation. `C-x` opens
+the Command Center and `M-x` opens the LSP menu from every screen, including search,
 replacement, filename and Git prompts, help, MOVE and User Center. Opening
 either menu cancels the current prompt without discarding edits already in
 buffers or accepting a pending confirmation. `C-x C-c` quits from every mode;
@@ -78,10 +147,76 @@ unsaved edits and running Git operations still require confirmation.
 Cancelling a workspace replacement stops further writes and reloads clean
 buffers for files already changed.
 
-The Command Center groups its commands under headings: **FILE**, **EDIT**,
-**SEARCH**, **SIDEBAR**, **SPLITS** and **TABS**. Groups fill as many columns
-as the terminal width allows, so an 80×24 terminal shows every command
-without scrolling; narrower terminals first hide the shortcut column, then
+### Changed shortcuts
+
+| Action | Previous keys | Current keys |
+|---|---|---|
+| Start of file | `M-<` or Ctrl+Home | `C-x l s` then Enter |
+| Middle of file | — | `C-x l m` then Enter |
+| End of file | `M->` or Ctrl+End | `C-x l e` then Enter |
+| Create a file in an empty split | `C-x N` | `C-x a` |
+| Redo in the Command Center | `C-x Z` | `C-x y` |
+| Rename a symbol | `M-x N` | `M-x e` |
+| Replace all matches | `a` | `Y` |
+| Git pull / push | `p` / `P` | `<` / `>` |
+
+The direct redo key remains `M-z`. In the editor, `C-y` still pastes.
+Home and End still move within a line. List navigation in the sidebars is unchanged.
+
+### Shortcut map
+
+The active context determines what a letter does. For example, `C-x s`
+starts a search, while `C-x l s` previews the start of the file inside GOTO.
+In built-in command pairs, uppercase applies the same operation more widely.
+Plugin keys are configured independently.
+
+| Context | One file or occurrence | Wider scope |
+|---|---|---|
+| Search | `C-x s` current file | `C-x S` workspace |
+| Replace | `C-x r` current file | `C-x R` workspace |
+| Replace actions | `y` current match | `Y` all matches in the chosen scope |
+| Git | `s` stage or `u` unstage the selected file | `S` stage all or `U` unstage all |
+
+| Context | How to enter | Keys in this context | How to finish |
+|---|---|---|---|
+| Editor | Focus a document | Arrows move the cursor, printable keys edit text | Changes take effect immediately |
+| Command Center | `C-x` | Choose a menu key, including `C-s` to save and `C-c` to quit | A valid key runs the command, Esc or `C-g` closes the menu |
+| GOTO | `C-x l` | Line number or `s` start, `m` middle, `e` end | Enter accepts, Esc or `C-g` restores the previous position |
+| MOVE | `C-x m` | `h j k l` splits, `n p` tabs, `b` sidebar | Repeat moves until Esc or `C-g` |
+| Search and replace | `C-x s/r` for file, `C-x S/R` for workspace | Tab switches pattern type, `C-r/C-s` step through matches | Enter advances, Esc or `C-g` cancels |
+| File Explorer | `C-x f` | Arrows navigate, Enter opens, `C-x n/d` rename or delete | `C-l` returns to the editor |
+| Git Manager | `C-x g` | Enter shows a diff, `o` opens a file, `s/u` stage or unstage, `S/U` act on all | `C-l` returns to the editor from the list |
+| Language server | `M-x` | `h/d/c` info, definition, completion, `n/p` diagnostics, `?` help | Esc or `C-g` closes the current menu or popup |
+| User Center | `M-c` | Configured plugin key or arrows and Enter | Run a command or close with Esc or `C-g` |
+
+Several commands share a letter across their direct and menu forms.
+
+| Action | Direct keys | After `C-x` | In MOVE |
+|---|---|---|---|
+| Focus split, tab or sidebar | `C-h/j/k/l`, `C-n/p`, `C-b` | `m` then a MOVE key | `h/j/k/l`, `n/p`, `b` |
+| Create split or tab | `C-q`, `C-u`, `C-t` | `q`, `u`, `t` | `C-q`, `C-u`, `C-t` |
+| Select, undo, redo | `C-SPC`, `C-z`, `M-z` | `SPC`, `z`, `y` | — |
+| Search file | `C-s` | `s` | — |
+| Jump within a file | — | `l` then a number or `s/m/e` | — |
+
+All text fields use the same editing keys, including file names, Git messages
+and branch names, LSP symbol names, search, replacement and GOTO. While typing,
+`C-b` moves left inside the field and `C-h` deletes the previous character.
+The focus shortcuts resume when you finish typing.
+
+| Action | Terminal keys | Ctrl keys |
+|---|---|---|
+| Move by one character | Left / Right | `C-b` / `C-f` |
+| Jump to the start or end of the field | Home / End | `C-a` / `C-e` |
+| Delete backward or forward | Backspace / Delete | `C-h` / `C-d` |
+
+### Command Center and editor keys
+
+The Command Center groups commands under **FILE**, **EDIT**, **NAVIGATION**,
+**TABS**, **SIDEBAR**, **SEARCH** and **SPLITS**. **NAVIGATION** contains
+MOVE for changing focus and GOTO for jumping within the current file.
+Groups fill as many columns as the terminal width allows, so an 80×24 terminal
+shows every command without scrolling. Narrower terminals first hide the shortcut column, then
 stack the groups in one scrolling column. Each row shows the key to press
 after `C-x`, the command and, dimmed on the right, the shortcut that runs it
 without `C-x`, if it has one: `C-x SPC` toggles selection mode, as `C-SPC` does. A
@@ -93,24 +228,23 @@ navigation help, as the menu's bottom bar shows.
 | Key | Action |
 |-----|--------|
 | Arrows / C-f | Move text cursor; C-f moves right |
-| M-b / M-f | Previous / next word |
-| C-a / C-e | Start / end of line |
-| M-v / C-v | Page up / down |
-| M-< / M-> | Start / end of file |
+| M-b / M-f or Ctrl+Left / Ctrl+Right | Previous / next word |
+| C-a / C-e or Home / End | Start / end of line |
+| M-v / C-v or PgUp / PgDown | Page up / down |
+| C-x l | Go to a line number or use s / m / e for start / middle / end of file |
 | C-SPC / C-x SPC | Toggle selection mode |
 | M-w / C-w / C-y | Copy / cut / paste |
 | Backspace / C-d | Delete backward / forward |
-| C-z / M-z | Undo / redo (also C-x z / C-x Z) |
+| C-z / M-z | Undo / redo (also C-x z / C-x y) |
 | C-s / C-x s | Search text in the current buffer; Tab toggles regex |
 | C-x S | Search text or regex in the workspace |
 | C-x r / C-x R | Search and replace in the current file / workspace |
 | C-g / Esc | Cancel selection or prompt; return from sidebar to editor |
 | C-x C-s / C-x C-c | Save current buffer / quit |
-| C-x l | Go to Line |
 | C-x w | Toggle word wrap (on by default) |
 | C-q / C-x q | New empty split above-below |
 | C-u / C-x u | New empty split side by side |
-| C-x m | Enter MOVE mode until Esc |
+| C-x m | Enter MOVE mode until Esc or C-g |
 | C-h / C-j / C-k / C-l | Move focus left / down / up / right |
 | C-b | Focus sidebar |
 | C-n / C-p | Next / previous tab |
@@ -120,17 +254,24 @@ navigation help, as the menu's bottom bar shows.
 | C-x } / C-x { | Grow / shrink sidebar width when focused; otherwise split width |
 | C-x c | Close current split |
 | C-t / C-x t | New empty tab with the File Explorer focused |
-| C-x N | Create a named file in an empty split |
+| C-x a | Create a named file in an empty split |
 | C-x k | Close current tab and all its splits; the last tab quits |
 | C-x f | Open File Explorer with focus |
 | C-x n | Rename the selected file with Explorer focus |
 | C-x d | Delete the selected file with Explorer focus, after confirmation |
 | C-x g | Open Git Manager with focus |
 
+`C-x l` opens GOTO. Type a line number (starting at 1) or one lowercase letter.
+`s` jumps to the start of the file, `m` to the start of the middle line
+(the second of the two middle lines for an even count), and `e` to the end of
+the last line. The cursor moves as you type, extending any active selection.
+Press Enter to confirm. Esc or `C-g` restores the previous position and
+selection. Backspace clears a letter so you can choose a different target.
+
 `C-x m` enters MOVE mode, shown in the bottom bar. Use `h/j/k/l` to focus the
 split to the left/below/above/right, `n/p` to switch tabs, and `b` to focus the
-sidebar. From the sidebar, `l` returns to the current editor split. Esc leaves
-MOVE mode; other keys do not edit text while MOVE is active.
+sidebar. From the sidebar, `l` returns to the current editor split. Esc or `C-g` leaves
+MOVE mode. Other keys do not edit text while MOVE is active.
 `C-t`, `C-q` and `C-u` can create tabs and splits without leaving MOVE. Split movement wraps
 to the opposite edge, preferring a split in the same row or column; tab navigation
 also wraps. With a single split in a row or column, moving along that axis keeps
@@ -140,7 +281,7 @@ small terminal displays only the active split.
 The Ctrl versions (`C-h/j/k/l/b/n/p`) perform the same actions without entering
 MOVE. They replace the previous Emacs cursor/backspace shortcuts; arrows and
 Backspace retain those editing functions. Enter inserts a newline; `C-j` moves
-between splits. Search, Go to Line, filename and Git text-entry prompts retain
+between splits. Search, GOTO, filename, LSP and Git text-entry prompts retain
 ownership of their input keys. `C-x ?` opens scrollable navigation help.
 
 Word wrap is on by default and `C-x w` toggles it for every split and tab.
@@ -149,7 +290,7 @@ split breaks between characters. The last column of a wrapped row is kept for
 a trailing blank or the cursor at the end of the line. Line numbers still
 count buffer lines: a wrapped line shows its number on the first row only and
 leaves the gutter blank on its continuation rows, while the bottom bar,
-Go to Line and search keep reporting buffer lines. Up/Down, page keys and
+GOTO and search keep reporting buffer lines. Up/Down, page keys and
 `C-v`/`M-v` move by visual rows; `C-a`/`C-e` still go to the start and end of
 the whole line. With word wrap off, long lines scroll sideways instead.
 
@@ -161,7 +302,7 @@ search match. The old split suffixes `2/3` and uppercase tab suffix `T` are remo
 
 The MOVE bar uses spaced labels for splits, tabs and sidebar. It switches to
 shorter labels on narrow terminals; `b` focuses the sidebar, `l` returns to the
-editor, and Esc exits MOVE. The immediate Ctrl shortcut for sidebar focus is
+editor, and Esc or `C-g` exits MOVE. The immediate Ctrl shortcut for sidebar focus is
 `C-b`. `s` has no MOVE binding; `C-s` stays incremental search in editing mode.
 
 ## Tabs and buffers
@@ -173,7 +314,7 @@ document that is created on save.
 The workspace is the directory where adm was launched. Passing a directory
 instead of a file, such as `adm /usr/bin`, opens that directory as the workspace:
 adm starts with the empty welcome split and the File Explorer rooted there, and
-the Git Manager, workspace search, language servers and `C-x N` use it too.
+the Git Manager, workspace search, language servers and `C-x a` use it too.
 
 Each tab holds up to four splits with its own split layout, focused split, cursors,
 selections, and scroll positions. New tabs and new splits start empty, with
@@ -207,7 +348,7 @@ and saves each buffer line with a trailing newline.
 ## Undo and redo
 
 `C-z` undoes an edit; `M-z` redoes it. The Command Center provides `C-x z`
-and `C-x Z` when the corresponding action is available. `M-z` also works as
+and `C-x y` when the corresponding action is available. `M-z` also works as
 Esc followed by `z`, without an extended terminal keyboard protocol.
 
 History belongs to the document and is shared across all its tabs and splits.
@@ -228,7 +369,7 @@ files directly and is not covered by buffer undo.
 
 ## Creating files
 
-In an empty split, press `C-x N`, enter a name, and press Enter to create and open
+In an empty split, press `C-x a`, enter a name, and press Enter to create and open
 an empty file. Esc or `C-g` cancels and returns focus to the File Explorer. Simple
 names use the selected Explorer folder, or the selected file's parent folder;
 the initial selection is the workspace directory. Names containing
@@ -267,6 +408,12 @@ split or tab. These commands act on files only and retain expanded folders.
 
 In the **Git Manager**, Enter opens the selected staged or unstaged diff in the active split, in read-only mode, **o** opens the file for editing. Diffs show removed lines on dark red, added lines on dark green and unchanged context on grey. Git uses saved files, so commits include only staged changes.
 
+Use `s` or `u` to stage or unstage the selected file, `S` or `U` for all
+files, `c` to commit and `r` to refresh. The direction keys `<` and `>`
+run a fast-forward-only pull and a push, respectively. Press `b` to switch
+or create a branch, or `m` to merge. Enter confirms the selected branch.
+Esc or `C-g` cancels the picker or text field.
+
 
 ## Search and replace
 
@@ -298,14 +445,14 @@ finishes so asynchronous reloads cannot invalidate the buffer during scanning.
 
 `C-x r` (file) and `C-x R` (workspace) first collect the query. Enter moves to the
 replacement field, where an empty replacement means deletion. Enter again shows
-`y` to replace the selected occurrence, `n` for next, and `a` for all. Replacement
+`y` to replace the selected occurrence, `n` for next, and `Y` for all. Replacement
 text is literal: regex captures, backreferences and escape substitutions are not
 expanded. Replacing one workspace result requires opening it with Enter first;
 that edits the shared buffer and leaves it unsaved, just like typing.
 
 File replace-all changes the shared buffer and leaves it unsaved. It builds each
 changed line once and preserves other splits' cursor and selection positions.
-Esc stops remaining replacements; changes already applied remain in the buffer.
+Esc or `C-g` stops remaining replacements. Changes already applied remain in the buffer.
 Workspace replace-all requires a completed search, asks for confirmation, and
 refuses to run while workspace buffers are dirty or Git is active. It searches again in the matched files
 and writes each changed file through an exclusive temporary sibling, checking
@@ -386,7 +533,7 @@ sidebar has focus. LSP commands are not in the `C-x` Command Center.
 | d | Show definitions; select with Up/Down and open with Enter |
 | c | Request completion; select with Up/Down and insert with Enter |
 | n / p | Next / previous diagnostic, wrapping at the ends |
-| N | Rename the symbol at the cursor; enter its new name in the bottom bar |
+| e | Rename the symbol at the cursor; enter its new name in the bottom bar |
 | f | Format the current file, using four-space indentation options |
 | a | Toggle automatic startup for languages in visible tabs and splits |
 | t | Toggle syntax colours |

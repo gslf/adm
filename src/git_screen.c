@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "git_panel.h"
 #include "screen.h"
@@ -107,6 +108,7 @@ static int input_column(const git_panel *panel) {
 static void footer(editor *e, abuf *ab, rect area) {
   git_panel *panel = &e->git;
   int height = git_panel_footer_height(e), start = area.height - height;
+  char hint[80];
   const char *colour = panel->failed ? theme_colour(THEME_WARNING) : theme_colour(THEME_MUTED);
   if (panel->mode == GIT_MESSAGE || panel->mode == GIT_NEW_BRANCH) {
     if (panel->input_offset > panel->input_cursor)
@@ -115,17 +117,24 @@ static void footer(editor *e, abuf *ab, rect area) {
       panel->input_offset = grapheme_next(panel->input, panel->input_offset);
     line(ab, area, start, panel->mode == GIT_MESSAGE ? " Commit message:" : " New branch name:", "\x1b[1m");
     line(ab, area, start + 1, panel->input + panel->input_offset, theme_colour(THEME_INACTIVE));
-    line(ab, area, start + 2, "Enter confirm  C-g cancel", theme_colour(THEME_MUTED));
+    snprintf(hint, sizeof hint, "Enter OK  %s cancel", cancel_keys);
+    line(ab, area, start + 2, hint, theme_colour(THEME_MUTED));
     line(ab, area, start + 3, panel->message, colour);
   } else if (panel->mode != GIT_FILES) {
-    line(ab, area, start, panel->mode == GIT_PICK_MERGE ? "Enter merge  C-g back" : "Enter checkout C-g back", theme_colour(THEME_MUTED));
+    snprintf(hint, sizeof hint, "Enter %s %s back",
+             panel->mode == GIT_PICK_MERGE ? "merge" : "checkout", cancel_keys);
+    line(ab, area, start, hint, theme_colour(THEME_MUTED));
     line(ab, area, start + 1, "Up/Down choose branch", theme_colour(THEME_MUTED));
     line(ab, area, start + 2, panel->message, colour);
   } else {
-    static const char *const bindings[] = {
-      "Enter diff   o open", "s/u stage/unstage", "S/U stage/unstage all",
-      "c commit    r refresh", "p/P pull/push", "b checkout  m merge", "C-l editor"
-    };
+    char bindings[7][64];
+    snprintf(bindings[0], 64, "Enter/%c diff   %c open", K_DIFF, K_OPEN);
+    snprintf(bindings[1], 64, "%c/%c stage/unstage", K_STAGE, K_UNSTAGE);
+    snprintf(bindings[2], 64, "%c/%c stage/unstage all", K_STAGE_ALL, K_UNSTAGE_ALL);
+    snprintf(bindings[3], 64, "%c commit    %c refresh", K_COMMIT, K_REFRESH);
+    snprintf(bindings[4], 64, "%c pull      %c push", K_PULL, K_PUSH);
+    snprintf(bindings[5], 64, "%c checkout  %c merge", K_CHECKOUT, K_MERGE);
+    snprintf(bindings[6], 64, "%s editor", shortcuts[BIND_RIGHT].other);
     line(ab, area, start, panel->message, colour);
     for (int i = 1; i < height; i++)
       line(ab, area, start + i, bindings[i - 1], theme_colour(THEME_MUTED));

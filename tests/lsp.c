@@ -404,9 +404,17 @@ int main(int argc, char **argv) {
   dispatch_key(&e, CTRL('z'));
   assert(!strcmp(buffer_line(&e.document.buf, 0), "print"));
   int before_tabs = e.tab_count;
-  menu(&e, 'N');
+  menu(&e, 'e');
   int x, y;
   assert(lsp_cursor(&e, &x, &y));
+  dispatch_key(&e, 0x754c);
+  dispatch_key(&e, '!');
+  dispatch_key(&e, CTRL('b'));
+  dispatch_key(&e, CTRL('d'));
+  dispatch_key(&e, CTRL('b'));
+  dispatch_key(&e, CTRL('f'));
+  dispatch_key(&e, CTRL('h'));
+  assert(lsp_cursor(&e, &x, &y) && x == 18);
   for (const char *p = "renamed"; *p; p++)
     dispatch_key(&e, *p);
   dispatch_key(&e, '\r');

@@ -71,7 +71,7 @@ int main(int argc, char **argv) {
   assert(!e.view->doc && !e.document.views && !e.document.buf.head);
   assert(e.sidebar.kind == SIDEBAR_FILES && e.sidebar.focused);
   assert(e.files.tree.entries[0].directory && e.view->used);
-  assert(dispatch_prefix_find(&e, 'N') && !dispatch_prefix_find(&e, ' '));
+  assert(dispatch_prefix_find(&e, 'a') && !dispatch_prefix_find(&e, ' '));
   abuf ab = {0};
   screen_empty(&ab, (rect){0, 0, 100, 20});
   ab_append(&ab, "\0", 1);
@@ -129,19 +129,19 @@ int main(int argc, char **argv) {
   char *root = path_current_directory();
   char *created = path_join(root, "created è.txt");
   assert(root && created);
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   type(&e, "created è.txt");
   dispatch_key(&e, CTRL('g'));
   struct stat info;
   assert(!e.new_file.active && !e.view->doc && e.sidebar.focused && stat(created, &info) < 0);
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   dispatch_key(&e, '\r');
   assert(e.new_file.active && e.new_file.error[0]);
   type(&e, "folder/relative.txt");
   dispatch_key(&e, '\r');
   assert(e.new_file.active && strstr(e.new_file.error, "absolute") && !e.view->doc);
   dispatch_key(&e, '\x1b');
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   type(&e, "existing.txt");
   dispatch_key(&e, '\r');
   assert(e.new_file.active && strstr(e.new_file.error, "already exists") && !e.view->doc);
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
   assert(old && !strcmp(old, "keep\n"));
   free(old);
   dispatch_key(&e, CTRL('g'));
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   type(&e, "created é.txt");
   // Backspace, home/end, and UTF-8 editing never split a code point.
   for (int i = 0; i < 4; i++)
@@ -162,7 +162,7 @@ int main(int argc, char **argv) {
   assert(!e.new_file.active && e.view->doc && !e.sidebar.focused);
   assert(!e.view->doc->dirty && stat(created, &info) == 0 && info.st_size == 0);
   assert(!strcmp(e.view->doc->filename, created));
-  assert(!dispatch_prefix_find(&e, 'N') && dispatch_prefix_find(&e, ' '));
+  assert(!dispatch_prefix_find(&e, 'a') && dispatch_prefix_find(&e, ' '));
   dispatch_key(&e, 'Q');
   document *shared = e.view->doc;
   assert(shared->dirty && shared->views == 1);
@@ -182,25 +182,25 @@ int main(int argc, char **argv) {
   // Simple names follow the selected folder; absolute paths bypass it.
   prefix(&e, 't');
   select_folder(&e);
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   type(&e, "nested.txt");
   dispatch_key(&e, '\r');
   char *nested = path_join(root, "folder/nested.txt");
   assert(e.view->doc && !strcmp(e.view->doc->filename, nested) && stat(nested, &info) == 0);
   prefix(&e, 't');
   select_folder(&e);
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   type(&e, argv[1]);
   dispatch_key(&e, '\r');
   assert(e.view->doc && !strcmp(e.view->doc->filename, argv[1]));
   prefix(&e, 't');
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   type(&e, "/missing-adm-parent/file.txt");
   dispatch_key(&e, '\r');
   assert(!e.view->doc && e.new_file.active && e.new_file.error[0]);
   dispatch_key(&e, CTRL('g'));
   // A delayed result cannot take the new-file prompt's target.
-  prefix(&e, 'N');
+  prefix(&e, 'a');
   documents_preview(&e, e.windows.active, "Diff", "test\n", NULL);
   assert(e.new_file.active && !e.view->doc && !e.open_request.text);
   dispatch_key(&e, CTRL('g'));

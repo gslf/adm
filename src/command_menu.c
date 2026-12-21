@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "command_menu.h"
 #include "screen.h"
@@ -16,26 +17,7 @@
 // A group lists the primary key of a pair only; the partner joins its row.
 // A command missing from every group still appears, under MORE.
 
-#define END KEY_NONE
-#define GROUP_KEYS 8
-
-typedef struct {
-  const char *title;
-  int keys[GROUP_KEYS]; // END terminated
-} menu_group;
-
-static const menu_group groups[] = {
-  {"FILE",    {CTRL('s'), 'N', CTRL('c'), END}},
-  {"EDIT",    {' ', 'z', 'w', END}},
-  {"SEARCH",  {'s', 'S', 'r', 'R', 'l', END}},
-  {"SIDEBAR", {'f', 'g', 'n', 'd', END}},
-  {"SPLITS",  {'q', 'u', 'c', ']', '}', 'm', END}},
-  {"TABS",    {'t', 'k', END}},
-};
-#define GROUP_COUNT ((int)(sizeof groups / sizeof groups[0]))
-
-// Hints in the bottom bar rather than rows of a group.
-static const int footer_keys[] = {'?', END};
+#define GROUP_COUNT GROUP_FOOTER
 
 #define TITLE "][ adm - Command Center"
 #define MORE_TITLE "MORE"
@@ -86,10 +68,7 @@ static const command_binding *partner(const command_binding *entry) {
 }
 
 static int in_footer(int key) {
-  for (int i = 0; footer_keys[i] != END; i++)
-    if (footer_keys[i] == key)
-      return 1;
-  return 0;
+  return key == K_HELP;
 }
 
 static int placed(const menu_layout *m, const command_binding *entry) {
@@ -121,9 +100,10 @@ static void collect(menu_layout *m) {
   m->nrows = m->nsections = 0;
   for (int g = 0; g < GROUP_COUNT; g++) {
     int start = m->nrows;
-    for (int k = 0; groups[g].keys[k] != END; k++)
-      add_row(m, dispatch_prefix_lookup(groups[g].keys[k]));
-    add_section(m, groups[g].title, start);
+    for (int i = 0; i < BIND_COUNT; i++)
+      if ((int)shortcuts[i].group == g)
+        add_row(m, dispatch_prefix_lookup(shortcuts[i].key));
+    add_section(m, shortcut_groups[g], start);
   }
   int start = m->nrows;
   const command_binding *entry;
@@ -381,22 +361,16 @@ static void draw_bar(pen *p, const char *text) {
 
 static void footer_text(const menu_layout *m, const editor *e, char *text,
                         size_t size) {
-  size_t used = 0;
-  text[0] = '\0';
-  for (int i = 0; footer_keys[i] != END; i++) {
-    const command_binding *entry = dispatch_prefix_lookup(footer_keys[i]);
-    if (!entry || used >= size)
-      continue;
-    // Hints read like the other bottom bars: "?: help", not "?: Help".
-    char label[64];
+  const command_binding *entry = dispatch_prefix_lookup(K_HELP);
+  int scroll = m->lines > command_menu_capacity(e);
+  char label[64] = "";
+  if (entry) {
     snprintf(label, sizeof label, "%s", entry->label);
     label[0] = (char)tolower((unsigned char)label[0]);
-    used += (size_t)snprintf(text + used, size - used, "%s: %s   ",
-                             entry->keys, label);
   }
-  if (used < size)
-    snprintf(text + used, size - used, "Esc: close%s",
-             m->lines > command_menu_capacity(e) ? "   Up/Down: scroll" : "");
+  snprintf(text, size, "%s%s%s%s%s%s", entry ? entry->keys : "",
+           entry ? ": " : "", label, entry ? "   " : "", cancel_keys,
+           scroll ? "   Up/Down: scroll" : ": close");
 }
 
 void command_menu_draw(editor *e, abuf *ab) {

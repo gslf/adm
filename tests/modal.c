@@ -67,7 +67,7 @@ static void setup(editor *e, int mode) {
   else if (mode == USER_CENTER) dispatch_key(e, META('c'));
   else if (mode == LSP_MENU || mode == LSP_HELP || mode == LSP_RENAME) {
     dispatch_key(e, META('x'));
-    if (mode != LSP_MENU) dispatch_key(e, mode == LSP_HELP ? '?' : 'N');
+    if (mode != LSP_MENU) dispatch_key(e, mode == LSP_HELP ? '?' : 'e');
     assert(lsp_modal(e));
   } else if (mode >= SEARCH && mode <= WORKSPACE_REPLACING) {
     int workspace = mode >= WORKSPACE_SEARCH;
@@ -86,7 +86,7 @@ static void setup(editor *e, int mode) {
         type(e, "X");
         if (mode != REPLACE_NAME) dispatch_key(e, '\r');
         if (mode == FILE_REPLACING || mode >= WORKSPACE_CONFIRM) {
-          dispatch_key(e, 'a');
+          dispatch_key(e, 'Y');
           if (mode == FILE_REPLACING) {
             dispatch_tick(e);
             assert(e->document.dirty && !strcmp(buffer_line(&e->document.buf, 0), "X X"));
@@ -100,7 +100,7 @@ static void setup(editor *e, int mode) {
     assert(search_active(e));
   } else if (mode == NEW_FILE) {
     dispatch_key(e, CTRL('u'));
-    prefix(e, 'N');
+    prefix(e, 'a');
     type(e, "not-created.c");
     assert(e->new_file.active);
   } else if (mode == RENAME_FILE || mode == DELETE_FILE) {
@@ -135,7 +135,7 @@ static void setup(editor *e, int mode) {
 int main(int argc, char **argv) {
   assert(argc == 2);
   dispatch_register(search_module());
-  const int keys[] = {'\x1b', CTRL('x'), META('x'), CTRL('c')};
+  const int keys[] = {'\x1b', CTRL('g'), CTRL('x'), META('x'), CTRL('c')};
   for (int mode = 0; mode < MODE_COUNT; mode++)
     for (size_t k = 0; k < sizeof keys / sizeof *keys; k++) {
       assert(!file_write(argv[1], "needle needle\nneedle\n"));
@@ -180,7 +180,7 @@ int main(int argc, char **argv) {
       }
       assert(e.prefix_active == (keys[k] == CTRL('x')));
       assert(lsp_modal(&e) == (keys[k] == META('x')));
-      if (keys[k] != '\x1b' && mode != COMPACT) {
+      if ((keys[k] == CTRL('x') || keys[k] == META('x')) && mode != COMPACT) {
         abuf menu = {0};
         dispatch_draw(&e, &menu);
         ab_append(&menu, "", 1);

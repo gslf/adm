@@ -1,7 +1,5 @@
 """Compile and run control regressions without touching the desktop clipboard."""
 import os
-import json
-import re
 from pathlib import Path
 import shlex
 import shutil
@@ -13,13 +11,20 @@ import argparse
 root = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--suite", action="append", help="Run only this C regression suite (repeatable)")
+parser.add_argument("--update-help", action="store_true", help="Refresh the generated quick reference in HELP.md")
 arguments = parser.parse_args()
+if arguments.update_help:
+    arguments.suite = ["controls"]
 
-help_source = (root / "src" / "navigation.c").read_text().split(
-    "static const char *help_lines[] = {", 1)[1].split("};", 1)[0]
-help_lines = [json.loads(line) for line in re.findall(r'^\s*(".*"),?\s*$', help_source, re.M)]
-help_reference = (root / "HELP.md").read_text().split("```text\n", 1)[1].split("\n```", 1)[0]
-assert "\n".join(help_lines) == help_reference, "HELP.md must match the in-editor help"
+def check_help(binary):
+    lines = subprocess.check_output([str(binary), "--print-help"], text=True).rstrip("\n")
+    path = root / "HELP.md"
+    before, body = path.read_text(encoding="utf-8").split("```text\n", 1)
+    reference, after = body.split("\n```", 1)
+    if arguments.update_help:
+        path.write_text(before + "```text\n" + lines + "\n```" + after, encoding="utf-8")
+    elif reference != lines:
+        raise AssertionError("Refresh HELP.md with python3 tests/run_controls.py --update-help")
 
 
 def git_fixture(parent):
@@ -117,6 +122,8 @@ with tempfile.TemporaryDirectory(prefix="adm-controls-") as directory:
         subprocess.run(compiler + flags + (["-DADM_TEST_ALLOC"] if suite in ("undo", "lsp_edits", "plugins") else []) + ["-iquote", str(root / "src"), "-o", str(binary),
                                          str(root / "tests" / f"{suite}.c")]
                        + [str(p) for p in sources if suite != "clipboard" or p.name != "clipboard.c"] + link_flags, check=True)
+        if suite == "controls":
+            check_help(binary)
         environment = dict(os.environ, PATH="")
         argument = Path(directory) / f"{suite}.txt"
         working_directory = root

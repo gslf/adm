@@ -7,7 +7,7 @@ LDLIBS += -ldl
 endif
 
 SRC = $(wildcard src/*.c)
-HDR = $(wildcard src/*.h)
+HDR = $(wildcard src/*.h src/*.def)
 
 adm: $(SRC) $(HDR)
 	$(CC) $(CFLAGS) -o $@ $(SRC) $(LDLIBS)

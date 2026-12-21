@@ -153,8 +153,20 @@ int main(int argc, char **argv) {
   view *other = &e.windows.panes[1];
   other->cy = 0;
   other->cx = 4;
+  // With two lines, the midpoint is the start of the second line.
+  prefix(&e, 'l');
+  type(&e, "m");
+  assert(e.view->cy == 1 && e.view->cx == 0);
+  assert(other->cy == 0 && other->cx == 4);
+  e.cols = 18;
+  rendered(&e, "GOTO m  s/m/e");
+  e.cols = 100;
+  dispatch_key(&e, CTRL('g'));
+  assert(e.view->cy == 0 && e.view->cx == 0);
   prefix(&e, 's');
-  type(&e, "a.c");
+  type(&e, "a.c!");
+  dispatch_key(&e, CTRL('b'));
+  dispatch_key(&e, CTRL('d'));
   assert(wait_search(&e) == 1);
   rendered(&e, "FILE TEXT");
   assert(e.view->cx == 5);
@@ -171,10 +183,15 @@ int main(int argc, char **argv) {
   type(&e, "aa");
   assert(wait_search(&e) == 2);
   dispatch_key(&e, '\r');
-  type(&e, "X");
+  type(&e, "X!");
+  dispatch_key(&e, CTRL('b'));
+  dispatch_key(&e, CTRL('f'));
+  dispatch_key(&e, CTRL('h'));
   dispatch_key(&e, '\r');
-  rendered(&e, "y:replace");
+  rendered(&e, "y:replace n:next Y:all");
   dispatch_key(&e, 'a');
+  assert(!e.document.dirty);
+  dispatch_key(&e, 'Y');
   for (int i = 0;
        i < 1000 && strcmp(buffer_line(&e.document.buf, 0), "XX a.c abc"); i++) {
     dispatch_tick(&e);
@@ -218,10 +235,10 @@ int main(int argc, char **argv) {
   dispatch_key(&e, '\r');
   type(&e, "found");
   dispatch_key(&e, '\r');
-  dispatch_key(&e, 'a');
+  dispatch_key(&e, 'Y');
   assert(!e.confirmation && strstr(e.notice, "Save workspace buffers"));
   e.document.dirty = 0;
-  dispatch_key(&e, 'a');
+  dispatch_key(&e, 'Y');
   assert(e.confirmation);
   dispatch_key(&e, 'y');
   for (int i = 0; i < 10000 && search_active(&e); i++) {
@@ -254,7 +271,7 @@ int main(int argc, char **argv) {
   dispatch_key(&e, '\r');
   type(&e, "!");
   dispatch_key(&e, '\r');
-  dispatch_key(&e, 'a');
+  dispatch_key(&e, 'Y');
   for (int i = 0; i < 1000 && buffer_line(&e.document.buf, 1)[0] != '!'; i++) {
     dispatch_tick(&e);
     pause_worker();
@@ -267,7 +284,7 @@ int main(int argc, char **argv) {
   wait_search(&e);
   dispatch_key(&e, '\r');
   dispatch_key(&e, '\r');
-  dispatch_key(&e, 'a');
+  dispatch_key(&e, 'Y');
   for (int i = 0; i < 1000 && buffer_line(&e.document.buf, 1)[0] == '!'; i++) {
     dispatch_tick(&e);
     pause_worker();

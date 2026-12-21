@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "plugins.h"
 #include "adm_plugin.h"
 #include "config.h"
@@ -209,13 +210,13 @@ static void clamp(editor *e) {
 int plugins_key(editor *e, int key) {
   struct plugin_state *p = e->plugins;
   if (!p) {
-    if (key != META('c'))
+    if (key != K_USER)
       return 0;
     snprintf(e->notice, sizeof e->notice,
              "User Center unavailable: out of memory");
     return 1;
   }
-  if (key == META('c')) {
+  if (key == K_USER) {
     p->active = 1;
     e->prefix_active = 0;
     clamp(e);
@@ -223,7 +224,7 @@ int plugins_key(editor *e, int key) {
   }
   if (!p->active)
     return 0;
-  if (key == '\x1b' || key == CTRL('g'))
+  if (shortcut_cancel(key))
     p->active = 0;
   else if (key == KEY_UP)
     p->selected--;
@@ -262,7 +263,9 @@ static void draw(editor *e, abuf *ab) {
   if (!plugins_modal(e) || e->rows < 3 || e->cols < 1)
     return;
   clamp(e);
-  row(e, ab, 1, " USER CENTER  M-c", THEME_ACTIVE);
+  char bar[96];
+  snprintf(bar, sizeof bar, " USER CENTER  %s", shortcuts[BIND_USER].name);
+  row(e, ab, 1, bar, THEME_ACTIVE);
   int height = capacity(e), count = plugins_count(e);
   for (int i = 0; i < height && i + 2 < e->rows - 1; i++) {
     char text[160] = {0};
@@ -275,10 +278,10 @@ static void draw(editor *e, abuf *ab) {
     row(e, ab, i + 2, text,
         count && index == e->plugins->selected ? THEME_ACTIVE : THEME_POPUP);
   }
-  row(e, ab, e->rows - 1,
-      e->cols >= 45 ? " USER  Up/Down: choose  Enter/key: run  Esc: close"
-                    : " USER Up/Dn Enter/key Esc",
-      THEME_STATUS);
+  snprintf(bar, sizeof bar, e->cols >= 54 ?
+           " USER  Up/Down: choose  Enter/key: run  %s: close" :
+           " USER Up/Dn Enter/key %s", cancel_keys);
+  row(e, ab, e->rows - 1, bar, THEME_STATUS);
 }
 static void init(editor *e) {
   theme_use(NULL);

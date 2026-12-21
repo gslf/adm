@@ -115,7 +115,7 @@ int main(int argc, char **argv) {
   dispatch_key(&e, 'p'); assert(e.active_tab->id == second);
   dispatch_key(&e, 'b'); assert(e.sidebar.focused);
   dispatch_key(&e, '\x1b'); assert(!e.move_active && e.sidebar.focused);
-  prefix(&e, 'N'); dispatch_key(&e, 'a'); dispatch_key(&e, CTRL('h'));
+  prefix(&e, 'a'); dispatch_key(&e, 'a'); dispatch_key(&e, CTRL('h'));
   dispatch_key(&e, CTRL('n')); dispatch_key(&e, CTRL('p'));
   dispatch_key(&e, CTRL('q')); dispatch_key(&e, CTRL('u')); dispatch_key(&e, CTRL('t'));
   assert(e.new_file.active && !e.new_file.name[0] && e.active_tab->id == second);
@@ -141,11 +141,11 @@ int main(int argc, char **argv) {
   dispatch_key(&e, '\x1b');
   prefix(&e, '?'); assert(e.help_active);
   abuf ab = {0}; dispatch_draw(&e, &ab); ab_append(&ab, "\0", 1);
-  assert(strstr(ab.b, "ESC returns to editing") && strstr(ab.b, "Open menus anywhere")); ab_free(&ab);
+  assert(strstr(ab.b, "Esc / C-g") && strstr(ab.b, "Open menus anywhere")); ab_free(&ab);
   dispatch_key(&e, CTRL('n')); assert(e.active_tab->id == second && e.help_active);
   e.rows = 3; e.cols = 1; dispatch_key(&e, KEY_END);
   assert(e.help_scroll > 0); dispatch_draw(&e, &ab); ab_free(&ab);
-  e.rows = 80; e.cols = 160; dispatch_draw(&e, &ab); ab_free(&ab); assert(!e.help_scroll);
+  e.rows = 200; e.cols = 160; dispatch_draw(&e, &ab); ab_free(&ab); assert(!e.help_scroll);
   dispatch_key(&e, '\x1b'); assert(!e.help_active);
   prefix(&e, 'm');
   dispatch_key(&e, CTRL('q'));

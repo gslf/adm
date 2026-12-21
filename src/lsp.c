@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "lsp.h"
 #include "cursor.h"
@@ -635,7 +636,8 @@ static void request(editor *e, int kind) {
   lsp_session *s = session(e, lang, 0);
   if (!s || s->state != 2) {
     snprintf(e->notice, sizeof e->notice,
-             "Start the language server with M-x s first");
+             "Start the language server with %s %c first",
+             shortcuts[BIND_LSP].name, K_SERVER);
     return;
   }
   if ((kind == 1 && !s->hover) || (kind == 2 && !s->definition) ||
@@ -739,7 +741,7 @@ static void request(editor *e, int kind) {
                                    : "textDocument/formatting";
   send_message(s, method, l->request_id, &b);
   json_buf_free(&b);
-  snprintf(e->notice, sizeof e->notice, "LSP request pending; Esc cancels");
+  snprintf(e->notice, sizeof e->notice, "LSP request pending. %s cancels", cancel_keys);
 }
 static void hover_text(const json_value *v, size_t i, json_buf *b) {
   if (json_is(v, i, JSON_STRING)) {
@@ -1124,8 +1126,8 @@ void lsp_tick(editor *e) {
           (s->state == 1 && now > s->deadline)) {
         s->state = 3;
         snprintf(s->error, sizeof s->error,
-                 "%s unavailable or unresponsive; check installation and M-x r",
-                 s->language->server_argv[0]);
+                 "%s unavailable or unresponsive. Check installation and %s %c",
+                 s->language->server_argv[0], shortcuts[BIND_LSP].name, K_RESTART);
       }
       if (s->state == 3) {
         process_cancel(&s->process);
@@ -1346,44 +1348,19 @@ static int rename_key(editor *e, int key) {
   struct lsp_state *l = e->lsp;
   if (!l->name_prompt)
     return 0;
-  if (key == '\x1b' || key == CTRL('g')) {
+  if (shortcut_cancel(key)) {
     l->name_prompt = 0;
     return 1;
   }
-  int at = l->name_cursor;
-  if (key == KEY_LEFT)
-    l->name_cursor = grapheme_prev(l->new_name, at);
-  else if (key == KEY_RIGHT)
-    l->name_cursor = grapheme_next(l->new_name, at);
-  else if (key == KEY_HOME || key == CTRL('a'))
-    l->name_cursor = 0;
-  else if (key == KEY_END || key == CTRL('e'))
-    l->name_cursor = l->name_length;
-  else if (key == KEY_BACKSPACE || key == KEY_DELETE || key == CTRL('d')) {
-    int from = key == KEY_BACKSPACE ? grapheme_prev(l->new_name, at) : at;
-    int to = key == KEY_BACKSPACE ? at : grapheme_next(l->new_name, at);
-    memmove(l->new_name + from, l->new_name + to,
-            (size_t)(l->name_length - to) + 1);
-    l->name_length -= to - from;
-    l->name_cursor = from;
-  } else if (key == '\r') {
+  if (key == '\r' || key == '\n') {
     if (!l->name_length) {
       snprintf(e->notice, sizeof e->notice, "Enter the new symbol name");
       return 1;
     }
     l->name_prompt = 0;
     request(e, 4);
-  } else if (key >= 32 && key < KEY_SPECIAL && key != KEY_BACKSPACE) {
-    char seq[4];
-    int n = utf8_encode(key, seq);
-    if (n && l->name_length + n < (int)sizeof l->new_name) {
-      memmove(l->new_name + at + n, l->new_name + at,
-              (size_t)(l->name_length - at) + 1);
-      memcpy(l->new_name + at, seq, (size_t)n);
-      l->name_length += n;
-      l->name_cursor += n;
-    }
-  }
+  } else
+    field_edit(key, l->new_name, sizeof l->new_name, &l->name_length, &l->name_cursor);
   return 1;
 }
 static int name_start(const editor *e, int *prefix) {
@@ -1418,7 +1395,7 @@ int lsp_key(editor *e, int key) {
     return 0;
   if (rename_key(e, key))
     return 1;
-  if (key == META('x') && !e->confirmation && !e->new_file.active &&
+  if (key == K_LSP && !e->confirmation && !e->new_file.active &&
       !e->help_active) {
     cancel_request(l);
     clear_popup(l);
@@ -1428,7 +1405,7 @@ int lsp_key(editor *e, int key) {
     return 1;
   }
   if (l->popup) {
-    if (key == '\x1b' || key == CTRL('g')) {
+    if (shortcut_cancel(key)) {
       clear_popup(l);
       return 1;
     }
@@ -1447,14 +1424,14 @@ int lsp_key(editor *e, int key) {
     return 1;
   }
   if (!l->menu) {
-    if ((key == '\x1b' || key == CTRL('g')) && l->request_id) {
+    if ((shortcut_cancel(key)) && l->request_id) {
       cancel_request(l);
       e->notice[0] = 0;
       return 1;
     }
     return 0;
   }
-  if (key == '\x1b' || key == CTRL('g')) {
+  if (shortcut_cancel(key)) {
     l->menu = 0;
     return 1;
   }
@@ -1470,30 +1447,27 @@ int lsp_key(editor *e, int key) {
   const language *lang = e->view->doc && !e->view->doc->readonly
                              ? language_for_filename(e->view->doc->filename)
                              : NULL;
-  lsp_session *s = session(e, lang, key == 's' || key == 'r');
-  if (key == 'a') {
+  lsp_session *s = session(e, lang, key == K_SERVER || key == K_RESTART);
+  if (key == K_AUTO) {
     l->automatic = !l->automatic;
     if (l->automatic)
       for (int i = 0; i < SESSION_LIMIT; i++)
         l->sessions[i].suppressed = 0;
     return 1;
   }
-  if (key == 't') {
+  if (key == K_SYNTAX) {
     e->syntax_enabled = !e->syntax_enabled;
     return 1;
   }
-  if (key == '?') {
+  if (key == K_LSP_HELP) {
     clear_popup(l);
-    l->hover = copy(
-        "LSP: M-x opens this menu. Esc cancels.\ns: start  x: stop  r: "
-        "restart\nh: symbol information  d: definition  c: complete\nn/p: "
-        "next/previous diagnostic (wrap)\nN: rename symbol  f: format file\na: "
-        "automatic server startup  t: "
-        "syntax colours\nInstall the server separately; HELP.md lists "
-        "commands.\nReplies for changed files or moved cursors are "
-        "ignored.\nLarge files remain editable; LSP sync is capped at 1 "
-        "MiB.\nCompletion inserts one undoable edit. Extra edits and "
-        "snippets\nare not applied. Use Up/Down to select; Enter accepts.");
+    char info[1024];
+    int used = snprintf(info, sizeof info, "LSP commands (%s)\n", shortcuts[BIND_LSP].name);
+    for (int i = 0; i < BIND_COUNT && used >= 0 && used < (int)sizeof info; i++)
+      if (shortcuts[i].group == GROUP_LSP)
+        used += snprintf(info + used, sizeof info - used, "%s  %s\n",
+                         shortcuts[i].name, shortcuts[i].label);
+    l->hover = copy(info);
     l->menu = 0;
     l->popup = 1;
     return 1;
@@ -1503,26 +1477,27 @@ int lsp_key(editor *e, int key) {
              "LSP supports C, C++, JavaScript, Rust and Python files");
     return 1;
   }
-  if (key != 's' && key != 'x' && key != 'r' && key != 'h' && key != 'd' &&
-      key != 'c' && key != 'n' && key != 'p' && key != 'N' && key != 'f')
-    return 1;
+  int known = 0;
+  for (int i = 0; i < BIND_COUNT; i++)
+    if (shortcuts[i].group == GROUP_LSP && shortcuts[i].key == key) known = 1;
+  if (!known) return 1;
   l->menu = 0;
   e->sidebar.focused = 0;
-  if (key == 's')
+  if (key == K_SERVER)
     start_server(e, s);
-  else if (key == 'x')
+  else if (key == K_STOP)
     stop_server(e, s);
-  else if (key == 'r') {
+  else if (key == K_RESTART) {
     stop_server(e, s);
     start_server(e, s);
-  } else if (key == 'n' || key == 'p')
-    diagnostic_move(e, key == 'n' ? 1 : -1);
-  else if (key == 'N') {
+  } else if (key == K_NEXT_DIAG || key == K_PREV_DIAG)
+    diagnostic_move(e, key == K_NEXT_DIAG ? 1 : -1);
+  else if (key == K_SYMBOL) {
     l->name_prompt = 1;
     l->name_cursor = l->name_length = 0;
     l->new_name[0] = 0;
   } else
-    request(e, key == 'h' ? 1 : key == 'd' ? 2 : key == 'f' ? 5 : 3);
+    request(e, key == K_INFO ? 1 : key == K_DEFINITION ? 2 : key == K_FORMAT ? 5 : 3);
   return 1;
 }
 static void popup_row(editor *e, abuf *ab, int y, const char *text,
@@ -1545,7 +1520,7 @@ static void draw(editor *e, abuf *ab) {
                                       : "N:";
     int used = screen_text(ab, title, e->cols);
     used += screen_text(ab, l->new_name + start, e->cols - used - 1);
-    screen_repeat(ab, ' ', e->cols - used);
+    screen_field_hint(ab, e->cols - used);
     theme_append(ab, THEME_NORMAL);
     return;
   }
@@ -1554,12 +1529,12 @@ static void draw(editor *e, abuf *ab) {
   int height = e->rows > 2 ? e->rows - 2 : 0;
   if (!height || e->cols < 1)
     return;
-  popup_row(e, ab, 1,
-            l->menu         ? " LSP  M-x  |  Esc: close"
-            : l->popup == 1 ? " LSP  Information  |  Esc: close"
-            : l->popup == 2 ? " LSP  Definitions  |  Enter: open"
-                            : " LSP  Completion  |  Enter: insert",
-            1);
+  char title[128];
+  snprintf(title, sizeof title, " LSP  %s  |  %s: close",
+           l->menu ? shortcuts[BIND_LSP].name :
+           l->popup == 1 ? "Information" : l->popup == 2 ? "Definitions" : "Completion",
+           cancel_keys);
+  popup_row(e, ab, 1, title, 1);
   if (l->menu) {
     char status[256];
     const language *lang =
@@ -1567,30 +1542,25 @@ static void draw(editor *e, abuf *ab) {
     snprintf(status, sizeof status, " %s  |  %s  |  diagnostics: %zu",
              lang ? lang->name : "Plain text", lsp_status(e),
              lsp_diagnostic_count(e->view->doc));
-    char automatic[96], syntax[96];
-    snprintf(automatic, sizeof automatic, " a  Automatic servers: %s",
-             l->automatic ? "on" : "off");
-    snprintf(syntax, sizeof syntax, " t  Syntax highlighting: %s",
-             e->syntax_enabled ? "on" : "off");
-    const char *rows[] = {status,
-                          " s  Start server",
-                          " x  Stop server",
-                          " r  Restart server",
-                          " h  Symbol information",
-                          " d  Go to definition",
-                          " c  Complete at cursor",
-                          " N  Rename symbol",
-                          " f  Format file",
-                          " n / p  Next / previous diagnostic",
-                          automatic,
-                          syntax,
-                          " ?  LSP help"};
-    int count = (int)(sizeof rows / sizeof rows[0]), capacity = height - 1;
+    int count = 1, capacity = height - 1;
+    for (int i = 0; i < BIND_COUNT; i++)
+      if (shortcuts[i].group == GROUP_LSP) count++;
     if (l->scroll > count - capacity)
-      l->scroll = count - capacity > 0 ? count - capacity : 0;
-    for (int i = 0; i < capacity; i++)
-      popup_row(e, ab, i + 2, i + l->scroll < count ? rows[i + l->scroll] : "",
-                0);
+      l->scroll = count > capacity ? count - capacity : 0;
+    int row = 2 - l->scroll;
+    if (row >= 2 && row <= height) popup_row(e, ab, row, status, 0);
+    row++;
+    for (int i = 0; i < BIND_COUNT && row <= height; i++) {
+      const shortcut *s = &shortcuts[i];
+      if (s->group != GROUP_LSP) continue;
+      const char *state = i == BIND_AUTO ? (l->automatic ? ": on" : ": off")
+                        : i == BIND_SYNTAX ? (e->syntax_enabled ? ": on" : ": off") : "";
+      char item[96];
+      snprintf(item, sizeof item, " %s  %s%s", s->name, s->label, state);
+      if (row >= 2) popup_row(e, ab, row, item, 0);
+      row++;
+    }
+    for (; row <= height; row++) popup_row(e, ab, row, "", 0);
   } else if (l->popup == 1) {
     const char *text = l->hover ? l->hover : "";
     for (int i = 0; i < l->scroll && *text; i++) {
@@ -1620,10 +1590,10 @@ static void draw(editor *e, abuf *ab) {
     }
   }
   char bottom[160];
-  snprintf(bottom, sizeof bottom, " LSP  %s",
-           l->menu         ? "Up/Down: scroll   Esc: close"
-           : l->popup == 1 ? "Up/Down: scroll   Esc: close"
-                           : "Up/Down: select   Enter: accept   Esc: close");
+  snprintf(bottom, sizeof bottom, " LSP  %s   %s: close",
+           l->menu || l->popup == 1 ? "Up/Down: scroll" :
+           l->popup == 2 ? "Up/Down: select   Enter: open" : "Up/Down: select   Enter: insert",
+           cancel_keys);
   popup_row(e, ab, e->rows - 1, bottom, 1);
 }
 static void init(editor *e) {

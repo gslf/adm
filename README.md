@@ -29,7 +29,7 @@ Windows (PowerShell):
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/gslf/adm/main/install.ps1 | iex"
 ```
 
-The installers download the latest release for your platform, verify it against `SHA256SUMS.txt`, and add `adm` to your PATH. On Linux and macOS, adm is installed in `~/.local/share/adm` with a link in `~/.local/bin`; on Windows, in `%LOCALAPPDATA%\Programs\adm`. Run the same command again to upgrade. Set `ADM_VERSION=v1.3.0` to pick a release, `ADM_INSTALL_DIR` to change the location, or `ADM_NO_MODIFY_PATH=1` to leave the PATH alone; `install.sh` also accepts `sh -s -- --version <tag> --dir <path> --bin-dir <path> --no-modify-path`.
+The installers download the latest release for your platform, verify it against `SHA256SUMS.txt`, and add `adm` to your PATH. On Linux and macOS, adm is installed in `~/.local/share/adm` with a link in `~/.local/bin`; on Windows, in `%LOCALAPPDATA%\Programs\adm`. Run the same command again to upgrade. Set `ADM_VERSION=v1.3.1` to pick a release, `ADM_INSTALL_DIR` to change the location, or `ADM_NO_MODIFY_PATH=1` to leave the PATH alone; `install.sh` also accepts `sh -s -- --version <tag> --dir <path> --bin-dir <path> --no-modify-path`.
 
 ## Build and run
 
@@ -41,4 +41,11 @@ make test
 
 Requires a C11 compiler and Git 2.23+ for Git features. Tests require Python 3 and Git, using temporary repositories and local remotes; POSIX tests also cover the terminal UI. Clean with `make clean`.
 
-Read the [user guide and keyboard shortcuts](HELP.md) for editor usage.
+Press `C-x ?` for keyboard help. The [shortcut map](HELP.md#shortcut-map)
+shows which keys apply in each mode. See [changed shortcuts](HELP.md#changed-shortcuts)
+when upgrading.
+
+The [shortcut registry](src/shortcuts.def) defines built-in keys, groups and
+labels. After editing it, run `python3 tests/run_controls.py --update-help`
+to refresh the quick reference in [HELP.md](HELP.md). `make test` checks for
+key conflicts and verifies that the reference matches the in-editor help.

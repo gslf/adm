@@ -18,6 +18,7 @@
 //   system_clipboard_paste()    pull text in, a fresh string or NULL
 //   terminal_clipboard_copy()   route 2, used only when route 1 fails
 
+#include "shortcuts.h"
 #include "clipboard.h"
 #include "cursor.h"
 
@@ -583,9 +584,9 @@ static void clip_init(editor *e) {
 
   clipboard_platform_init();
 
-  dispatch_bind(META('w'), clip_copy);
-  dispatch_bind(CTRL('w'), clip_cut);
-  dispatch_bind(CTRL('y'), clip_paste);
+  shortcut_bind(BIND_COPY, clip_copy, NULL);
+  shortcut_bind(BIND_CUT, clip_cut, NULL);
+  shortcut_bind(BIND_PASTE, clip_paste, NULL);
 }
 
 static void clip_shutdown(editor *e) {

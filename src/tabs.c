@@ -1,3 +1,4 @@
+#include "shortcuts.h"
 #include "theme.h"
 #include "tabs.h"
 #include "dispatch.h"
@@ -149,9 +150,8 @@ void tabs_shutdown(editor *e) {
 static void new_tab(editor *e) { tabs_new(e); }
 
 void tabs_bindings(void) {
-  dispatch_bind(CTRL('t'), new_tab);
-  dispatch_bind_prefix('t', new_tab, "t", "New tab");
-  dispatch_bind_prefix('k', tabs_close, "k", "Close tab");
+  shortcut_bind(BIND_TAB, new_tab, NULL);
+  shortcut_bind(BIND_CLOSE_TAB, tabs_close, NULL);
 }
 
 void tabs_draw(const editor *e, abuf *ab, int width) {
