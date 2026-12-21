@@ -1,6 +1,6 @@
 # adm installer for Windows.
 #
-#   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/gslf/adm/main/install.ps1 | iex"
+#   Invoke-RestMethod https://raw.githubusercontent.com/gslf/adm/main/install.ps1 | Invoke-Expression
 #
 # Options (environment variables):
 #   ADM_VERSION          release tag to install (default: latest)
@@ -10,10 +10,9 @@
 # ADM_DOWNLOAD_BASE overrides the URL the release assets are fetched from
 # (used by CI to test unpublished builds).
 
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-
 function Install-Adm {
+  $ErrorActionPreference = 'Stop'
+  $ProgressPreference = 'SilentlyContinue'
   $repo = 'gslf/adm'
   $version = $env:ADM_VERSION
   $installDir = if ($env:ADM_INSTALL_DIR) { $env:ADM_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\adm' }
